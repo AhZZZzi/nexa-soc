@@ -1,0 +1,55 @@
+kind,name,testbench,python_model,frames,words,detected_by,first_message
+scenario,fmt0_vsync_blank1_href_active1,PASS,OK,33,2937,,
+scenario,fmt0_vsync_blank0_href_active1,PASS,OK,33,2937,,
+scenario,fmt0_vsync_blank1_href_active0,PASS,OK,33,2937,,
+scenario,fmt0_vsync_blank0_href_active0,PASS,OK,33,2937,,
+scenario,fmt1_vsync_blank1_href_active1,PASS,OK,33,2937,,
+scenario,fmt1_vsync_blank0_href_active1,PASS,OK,33,2937,,
+scenario,fmt1_vsync_blank1_href_active0,PASS,OK,33,2937,,
+scenario,fmt1_vsync_blank0_href_active0,PASS,OK,33,2937,,
+scenario,fmt2_vsync_blank1_href_active1,PASS,OK,33,5777,,
+scenario,fmt2_vsync_blank0_href_active1,PASS,OK,33,5777,,
+scenario,fmt2_vsync_blank1_href_active0,PASS,OK,33,5777,,
+scenario,fmt2_vsync_blank0_href_active0,PASS,OK,33,5777,,
+scenario,fmt0_clk50_pclk100,PASS,OK,33,2937,,
+scenario,fmt0_clk100_pclk25,PASS,OK,33,2937,,
+scenario,fmt0_clk50_pclk_odd,PASS,OK,33,2937,,
+scenario,fmt0_clk_eq_pclk,PASS,OK,33,2937,,
+scenario,fmt1_clk50_pclk100,PASS,OK,33,2937,,
+scenario,fmt1_clk100_pclk25,PASS,OK,33,2937,,
+scenario,fmt1_clk50_pclk_odd,PASS,OK,33,2937,,
+scenario,fmt1_clk_eq_pclk,PASS,OK,33,2937,,
+scenario,fmt2_clk50_pclk100,PASS,OK,33,5777,,
+scenario,fmt2_clk100_pclk25,PASS,OK,33,5777,,
+scenario,fmt2_clk50_pclk_odd,PASS,OK,33,5777,,
+scenario,fmt2_clk_eq_pclk,PASS,OK,33,5777,,
+scenario,fmt0_fifo_addr_w3,PASS,OK,33,2713,,
+scenario,fmt1_fifo_addr_w3,PASS,OK,33,2713,,
+scenario,fmt2_fifo_addr_w3,PASS,OK,33,5198,,
+scenario,fmt0_fifo_addr_w4,PASS,OK,33,2860,,
+scenario,fmt1_fifo_addr_w4,PASS,OK,33,2860,,
+scenario,fmt2_fifo_addr_w4,PASS,OK,33,5413,,
+scenario,fmt0_fifo_addr_w8,PASS,OK,33,3127,,
+scenario,fmt1_fifo_addr_w8,PASS,OK,33,3127,,
+scenario,fmt2_fifo_addr_w8,PASS,OK,33,5977,,
+scenario,fmt0_raw_X_regs,PASS,OK,33,2937,,
+scenario,fmt1_raw_X_regs,PASS,OK,33,2937,,
+scenario,fmt2_raw_X_regs,PASS,OK,33,5777,,
+mutation,M01 YUYV keeps the chroma bytes,FAIL,MISMATCH,,,testbench + python model,FAIL C4 word: got 0x1d195ae9 expected 0x74956c76
+mutation,M02 partial last word padded with ones,FAIL,MISMATCH,,,testbench + python model,FAIL C4 word: got 0xffff8a79 expected 0x00008a79
+mutation,M03 capture ignores EN,FAIL,MISMATCH,,,testbench + python model,FAIL C3 STATUS idle: got 0x00000012 expected 0x00000000
+mutation,M04 SIZE_ERR compare disabled,FAIL,OK,,,testbench,FAIL C6 SIZE_ERR + DONE: got 0x00000002 expected 0x0000000a
+mutation,M05 W1C clears DONE on any write,FAIL,OK,,,testbench,FAIL C6 clearing SIZE_ERR keeps DONE: got 0x00000000 expected 0x00000002
+mutation,M06 FRAME_CNT never increments,FAIL,OK,,,testbench,FAIL C4 FRAME_CNT: got 0x00000000 expected 0x00000001
+mutation,M07 DATA reads FIFO in stream mode,FAIL,OK,,,testbench,FAIL C9 DATA reads 0 in stream mode: got 0x42d7db0a expected 0x00000000
+mutation,M08 overflow flag never set,FAIL,OK,,,testbench,FAIL C10 DONE + OVERFLOW (no SIZE_ERR): got 0x00000002 expected 0x00000006
+mutation,M09 EXP_PIX ignores wstrb[1],FAIL,OK,,,testbench,FAIL C2 EXP strb[0]: got 0x000f5678 expected 0x000fff78
+mutation,M10 LAST flag never set,FAIL,MISMATCH,,,testbench + python model,FAIL C4 word: DATA_LAST wrong at word 17
+mutation,M11 irq ignores IRQ_EN,FAIL,OK,,,testbench,FAIL C7 irq stays low with IRQ_EN = 0: got 0x00000001 expected 0x00000000
+mutation,M12 pixel lane order reversed,FAIL,MISMATCH,,,testbench + python model,FAIL C4 word: got 0xcc60cd74 expected 0x74cd60cc
+mutation,M13 EN not cleared after one frame,FAIL,MISMATCH,,,testbench + python model,FAIL C4 EN self-cleared: got 0x00000009 expected 0x00000008
+mutation,M14 capture may start mid-frame,FAIL,MISMATCH,,,testbench + python model,FAIL C5 no partial frame captured: got 0x0000001a expected 0x00000000
+mutation,M15 RGB565 byte order swapped,FAIL,MISMATCH,,,testbench + python model,FAIL C4 word: got 0x3726be3e expected 0x26373ebe
+mutation,M16 EXP_PIX reset value wrong,FAIL,OK,,,testbench,FAIL C1 EXP_PIX default: got 0x00000001 expected 0x00000046
+mutation,M17 SIZE_ERR W1C also clears OVERFLOW,FAIL,OK,,,testbench,FAIL C10 OVERFLOW survives clearing other flags: got 0x00000000 expected 0x00000004
+mutation,M18 pixel counter truncated to 10 bits,FAIL,OK,,,testbench,"FAIL C13 flags (no SIZE_ERR, no OVF): got 0x0000000a expected 0x00000002"

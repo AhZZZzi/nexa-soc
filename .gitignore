@@ -1,0 +1,36 @@
+# Quartus
+fpga/de10/quartus/db/
+fpga/de10/quartus/incremental_db/
+fpga/de10/quartus/output_files/
+fpga/de10/quartus/simulation/
+fpga/de10/quartus/qdb/
+fpga/de10/quartus/*.qws
+fpga/de10/quartus/*.rpt
+fpga/de10/quartus/c5_pin_model_dump.txt
+fpga/de10/quartus/serv_req_info.txt
+
+# simulators
+**/sim/work/
+**/sim/build/
+**/sim/obj_dir/
+**/sim/regress_work/
+**/sim/transcript
+**/sim/*.wlf
+**/sim/*.vcd
+**/sim/*.vvp
+modelsim.ini
+
+# firmware intermediates (the .hex files ARE tracked)
+soc/fw/build/*.elf
+soc/fw/build/*.bin
+soc/fw/build/*.o
+ip/nexa_cpu/fw/*.elf
+ip/nexa_cpu/fw/*.bin
+
+# python, editors, OS
+__pycache__/
+*.pyc
+*~
+*.bak
+.DS_Store
+Thumbs.db

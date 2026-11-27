@@ -1,0 +1,21 @@
+BEGIN 1:nexa_soc_min:fast:work
+    cpu_rvalid :  1:tb_nexa_soc_min:fast:work
+    cpu_wstrb :  1:tb_nexa_soc_min:fast:work
+    cpu_araddr :  1:tb_nexa_soc_min:fast:work
+    cpu_awaddr :  1:tb_nexa_soc_min:fast:work
+    cpu_arready :  1:tb_nexa_soc_min:fast:work
+    cpu_awready :  1:tb_nexa_soc_min:fast:work
+    cpu_arvalid :  1:tb_nexa_soc_min:fast:work
+    cpu_awvalid :  1:tb_nexa_soc_min:fast:work
+    cpu_wdata :  1:tb_nexa_soc_min:fast:work
+    cpu_wready :  1:tb_nexa_soc_min:fast:work
+    cpu_rdata :  1:tb_nexa_soc_min:fast:work
+    cpu_wvalid :  1:tb_nexa_soc_min:fast:work
+    cpu_rready :  1:tb_nexa_soc_min:fast:work
+END 
+BEGIN 1:nexa_mem_1rw:fast__1:work
+    g_ram.g_lane[1].lane :  1:tb_nexa_soc_min:fast:work
+    g_ram.g_lane[2].lane :  1:tb_nexa_soc_min:fast:work
+    g_ram.g_lane[3].lane :  1:tb_nexa_soc_min:fast:work
+    g_ram.g_lane[0].lane :  1:tb_nexa_soc_min:fast:work
+END 
