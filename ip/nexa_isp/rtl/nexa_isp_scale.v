@@ -193,6 +193,9 @@ module nexa_isp_scale #(
     reg [LB_AW:0] wocol_q;
     reg [15:0]   wsum_q;
 
+    wire [15:0] sum3;                       // declared before first use (assigned below)
+    wire        lb_we;
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             v3_q <= 1'b0; w3_q <= 1'b0; wv_q <= 1'b0;
@@ -215,8 +218,8 @@ module nexa_isp_scale #(
 
     wire        fwd   = wv_q && (wocol_q == ocol3_q);
     wire [15:0] prev  = first3_q ? 16'd0 : (fwd ? wsum_q : lb_rdata);
-    wire [15:0] sum3  = prev + {4'd0, hs3_q};
-    wire        lb_we = v3_q & ~last3_q;
+    assign sum3  = prev + {4'd0, hs3_q};
+    assign lb_we = v3_q & ~last3_q;
 
     nexa_ram_sdp #(.DATA_W(16), .ADDR_W(LB_AW)) u_lb (
         .clk(clk),
