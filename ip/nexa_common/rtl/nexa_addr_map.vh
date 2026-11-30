@@ -5,7 +5,7 @@
 //  Module      : (header only, no module)
 //  Description : Single source of truth for the NEXA-SoC address map.
 //  Clock/Reset : n/a
-//  Version     : 1.1
+//  Version     : 1.3
 //  Notes       : All regions are power-of-two sized and aligned to their size,
 //                so decode = ((addr & MASK) == BASE). APB slots are 4 KB each.
 //------------------------------------------------------------------------------
@@ -25,8 +25,11 @@
 `define NEXA_NPU_BASE      32'h2001_0000   // 64 KB cfg
 `define NEXA_NPU_MASK      32'hFFFF_0000
 
-`define NEXA_CAM_BASE      32'h2002_0000   // 64 KB cfg
+`define NEXA_CAM_BASE      32'h2002_0000   // 64 KB cfg, camera 0 = front (tracking)
 `define NEXA_CAM_MASK      32'hFFFF_0000
+
+`define NEXA_CAM1_BASE     32'h2003_0000   // 64 KB cfg, camera 1 = down (landing, flow)
+`define NEXA_CAM1_MASK     32'hFFFF_0000
 
 `define NEXA_APB_BASE      32'h4000_0000   // 1 MB, 32 slots x 4 KB
 `define NEXA_APB_MASK      32'hFFF0_0000
@@ -45,28 +48,29 @@
 `define NEXA_S_SRAM        1
 `define NEXA_S_DMA         2
 `define NEXA_S_NPU         3
-`define NEXA_S_CAM         4
+`define NEXA_S_CAM         4               // camera 0 (front)
 `define NEXA_S_APB         5
 `define NEXA_S_DDR         6
-`define NEXA_AXI_NUM_S     7
+`define NEXA_S_CAM1        7               // camera 1 (down)
+`define NEXA_AXI_NUM_S     8
 
 // Slaves that leave nexa_bus_top as ext_* AXI ports: ext index e -> slave index
 // (field e of the list, LSB first).
-`define NEXA_AXI_NUM_EXT   4
-`define NEXA_AXI_EXT_MAP   {32'd0 + `NEXA_S_DDR, 32'd0 + `NEXA_S_CAM, \
-                            32'd0 + `NEXA_S_NPU, 32'd0 + `NEXA_S_DMA}
+`define NEXA_AXI_NUM_EXT   5
+`define NEXA_AXI_EXT_MAP   {32'd0 + `NEXA_S_CAM1, 32'd0 + `NEXA_S_DDR, 32'd0 + `NEXA_S_CAM, \
+                            32'd0 + `NEXA_S_NPU,  32'd0 + `NEXA_S_DMA}
 
 // Crossbar tables (field s = slave s, LSB first)
-`define NEXA_AXI_SLV_BASE  {`NEXA_DDR_BASE, `NEXA_APB_BASE, `NEXA_CAM_BASE, `NEXA_NPU_BASE, \
-                            `NEXA_DMA_BASE, `NEXA_SRAM_BASE, `NEXA_BOOTROM_BASE}
-`define NEXA_AXI_SLV_MASK  {`NEXA_DDR_MASK, `NEXA_APB_MASK, `NEXA_CAM_MASK, `NEXA_NPU_MASK, \
-                            `NEXA_DMA_MASK, `NEXA_SRAM_MASK, `NEXA_BOOTROM_MASK}
+`define NEXA_AXI_SLV_BASE  {`NEXA_CAM1_BASE, `NEXA_DDR_BASE, `NEXA_APB_BASE, `NEXA_CAM_BASE, \
+                            `NEXA_NPU_BASE, `NEXA_DMA_BASE, `NEXA_SRAM_BASE, `NEXA_BOOTROM_BASE}
+`define NEXA_AXI_SLV_MASK  {`NEXA_CAM1_MASK, `NEXA_DDR_MASK, `NEXA_APB_MASK, `NEXA_CAM_MASK, \
+                            `NEXA_NPU_MASK, `NEXA_DMA_MASK, `NEXA_SRAM_MASK, `NEXA_BOOTROM_MASK}
 
 // Connectivity: one row per master, bit s = master may reach slave s
-//                          DDR APB CAM NPU DMA SRAM ROM
-`define NEXA_CONN_CPU      7'b1_1_1_1_1_1_1
-`define NEXA_CONN_DMA      7'b1_0_0_0_0_1_0
-`define NEXA_CONN_NPU      7'b1_0_0_0_0_1_0
+//                          CAM1 DDR APB CAM NPU DMA SRAM ROM
+`define NEXA_CONN_CPU      8'b1_1_1_1_1_1_1_1
+`define NEXA_CONN_DMA      8'b0_1_0_0_0_0_1_0
+`define NEXA_CONN_NPU      8'b0_1_0_0_0_0_1_0
 // rows listed highest master first (master 0 = least significant row)
 `define NEXA_AXI_CONN      {`NEXA_CONN_NPU, `NEXA_CONN_DMA, `NEXA_CONN_CPU}
 
@@ -83,7 +87,10 @@
 // bit i = slot i has real RTL behind it. A slot that is not listed answers
 // PSLVERR (bridge) instead of silently reading 0. Add one term per new block.
 `define NEXA_APB_SLOT_EN   ( (32'd1 << `NEXA_APB_SYSCTRL) \
-                           | (32'd1 << `NEXA_APB_GPIO) )
+                           | (32'd1 << `NEXA_APB_TIMER)   \
+                           | (32'd1 << `NEXA_APB_PLIC)    \
+                           | (32'd1 << `NEXA_APB_GPIO)    \
+                           | (32'd1 << `NEXA_APB_ISP) )
 
 // ---------------- APB slot indices ----------------
 `define NEXA_APB_SYSCTRL   0
@@ -111,6 +118,8 @@
 `define NEXA_APB_I2C       21
 `define NEXA_APB_ADC       22
 `define NEXA_APB_PWRCLK    23
-// slots 24..31 free (PSLVERR)
+// implemented inside nexa_soc_min (not exported to the board top)
+`define NEXA_APB_ISP       24              // 0x4001_8000
+// slots 25..31 free (PSLVERR)
 
 `endif

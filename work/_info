@@ -1,8 +1,30 @@
 m255
 K4
 z2
-!s12c _opt
-Z0 !s99 nomlopt
+Z0 !s12c _opt2
+Z1 !s99 nomlopt
+Z2 !s12c _opt
+R1
+Z3 !s12c _opt1
+R1
+R2
+R1
+R3
+R1
+R2
+R1
+R0
+R1
+R3
+R1
+R2
+R1
+R0
+R1
+R3
+R1
+R2
+R1
 !s11f vlog 2025.2 2025.05, May 31 2025
 13
 !s112 1.1
@@ -10,92 +32,1432 @@ Z0 !s99 nomlopt
 !i10e 25
 !i10f 100
 cModel Technology
-Z1 dC:/UAV_AI_SoC/nexa
+Z4 dC:/UAV_AI_SoC/nexa
 T_opt
 !i145 1
 !i144 0
-!s110 1795870452
-VER6ZUaiNQi5>VfM9Z?D@G3
-04 16 4 work tb_nexa_axi_xbar fast 0
-=1-544810ea97e3-6b0acef2-3b4-d18
-R0
-!s12f OEM100
-!s12b OEM100
-!s124 OEM10U3 
-!s135 nogc
-o-quiet -auto_acc_if_foreign -work work
-tCvgOpt 0 defaultOptions 1107585188
-n@_opt
-OL;O;2025.2;82
-vnexa_axi_err_slave
-2ip/nexa_bus/nexa_axi/rtl/nexa_axi_err_slave.v
-Z2 !s110 1795870449
-!i10b 1
-!s100 _?HofOIge_DCFB?mEX=n23
-IWFb0QS1g^9mo9WdJU3Skn0
+!s110 1796044404
+VXc1^^`1oaFV`:AK^W:UE?3
+Z5 04 15 4 work tb_nexa_soc_min fast 0
+=1-544810ea97e3-6b0d7672-dd-4b90
 R1
-Z3 w1795765478
+Z6 !s12f OEM100
+Z7 !s12b OEM100
+Z8 !s124 OEM10U110 
+Z9 !s135 nogc
+o-quiet -auto_acc_if_foreign -work work -g TIMEOUT_CYCLES=3000000 -g FW_HEX=soc/fw/build/test_isp.hex -g EXPECTED_BUS_ERR=0
+Z10 tCvgOpt 0 defaultOptions 1107585188
+n@_opt
+Z11 OL;O;2025.2;82
+R4
+T_opt1
+!i145 1
+!i144 0
+!s110 1796044386
+Va7YZA1^BXRWHQRKoE]WWh2
+R5
+=1-544810ea97e3-6b0d765f-2e5-51ec
+R1
+R6
+R7
+R8
+R9
+o-quiet -auto_acc_if_foreign -work work -g TIMEOUT_CYCLES=3000000 -g FW_HEX=soc/fw/build/test_cam_dma.hex -g EXPECTED_BUS_ERR=0
+R10
+n@_opt1
+R11
+R4
+T_opt2
+!i145 1
+!i144 0
+!s110 1796044420
+VVFNT;T>CkZYQ?NIfY41Zn3
+R5
+=1-544810ea97e3-6b0d7683-65-453c
+R1
+R6
+R7
+R8
+R9
+o-quiet -auto_acc_if_foreign -work work -g TIMEOUT_CYCLES=3000000 -g FW_HEX=soc/fw/build/test_npu.hex -g EXPECTED_BUS_ERR=0
+R10
+n@_opt2
+R11
+vnexa_apb_dbgio
+Z12 2ip/nexa_sram/rtl/nexa_mem_1rw.v|ip/nexa_sram/rtl/nexa_axi_sram.v|ip/nexa_boot_rom/rtl/nexa_boot_rom.v|ip/nexa_bus/nexa_axi/rtl/nexa_axi_skid.v|ip/nexa_bus/nexa_axi/rtl/nexa_axil_reg_slice.v|ip/nexa_bus/nexa_axi/rtl/nexa_axi_err_slave.v|ip/nexa_bus/nexa_axi/rtl/nexa_axi_xbar.v|ip/nexa_bus/nexa_axi/rtl/nexa_axi_regif.v|ip/nexa_bus/nexa_apb/rtl/nexa_apb_mux.v|ip/nexa_bus/nexa_apb/rtl/nexa_apb_regif.v|ip/nexa_bus/nexa_apb/rtl/nexa_apb_sysctrl.v|ip/nexa_bus/nexa_bridge/rtl/nexa_axi2apb_bridge.v|ip/nexa_bus/rtl/nexa_bus_top.v|ip/nexa_cpu/third_party/picorv32/picorv32.v|ip/nexa_cpu/rtl/nexa_cpu_top.v|ip/nexa_dma/rtl/nexa_dma.v|ip/nexa_common/rtl/nexa_cdc_sync.v|ip/nexa_common/rtl/nexa_async_fifo.v|ip/nexa_cam/rtl/nexa_dvp_rx.v|ip/nexa_cam/rtl/nexa_cam_if.v|ip/nexa_common/rtl/nexa_ram_sdp.v|ip/nexa_common/rtl/nexa_sync_fifo.v|ip/nexa_common/rtl/nexa_seq_mul.v|ip/nexa_npu/rtl/nexa_npu_mac_pe.v|ip/nexa_npu/rtl/nexa_npu_mac_array.v|ip/nexa_npu/rtl/nexa_npu_post.v|ip/nexa_npu/rtl/nexa_npu_pool.v|ip/nexa_npu/rtl/nexa_npu_core.v|ip/nexa_npu/rtl/nexa_npu_axi_m.v|ip/nexa_npu/rtl/nexa_npu_ctrl.v|ip/nexa_npu/rtl/nexa_npu_top.v|ip/nexa_common/rtl/nexa_seq_div.v|ip/nexa_timer/rtl/nexa_timer_ch.v|ip/nexa_timer/rtl/nexa_apb_timer.v|ip/nexa_plic/rtl/nexa_plic_gateway.v|ip/nexa_plic/rtl/nexa_plic_core.v|ip/nexa_plic/rtl/nexa_apb_plic.v|ip/nexa_isp/rtl/nexa_isp_unpack.v|ip/nexa_isp/rtl/nexa_isp_gray.v|ip/nexa_isp/rtl/nexa_isp_scale.v|ip/nexa_isp/rtl/nexa_isp_pack.v|ip/nexa_isp/rtl/nexa_isp_top.v|soc/rtl/nexa_soc_min.v|ip/nexa_cam/rtl/nexa_dvp_gen.v|fpga/de10/rtl/nexa_apb_dbgio.v|soc/tb/tb_nexa_soc_min.v
+Z13 DXx6 sv_std 3 std 0 22 @5XbY]_OacJl=`ToSm<M^0
+Z14 !s110 1796044333
+!i10b 1
+!s100 TOGGKddZe>HVhnG6;2gd61
+ID:OU=zl;o81_5`T9dhO@10
+S1
+R4
+Z15 w1795765478
+8fpga/de10/rtl/nexa_apb_dbgio.v
+Ffpga/de10/rtl/nexa_apb_dbgio.v
+!i122 0
+L0 15 75
+Z16 VDg1SIo80bB@j0V0VzS_@n1
+Z17 OL;L;2025.2;82
+r1
+!s85 0
+31
+Z18 !s108 1796044333.000000
+Z19 !s107 ip/nexa_common/rtl/nexa_addr_map.vh|soc/tb/tb_nexa_soc_min.v|fpga/de10/rtl/nexa_apb_dbgio.v|ip/nexa_cam/rtl/nexa_dvp_gen.v|soc/rtl/nexa_soc_min.v|ip/nexa_isp/rtl/nexa_isp_top.v|ip/nexa_isp/rtl/nexa_isp_pack.v|ip/nexa_isp/rtl/nexa_isp_scale.v|ip/nexa_isp/rtl/nexa_isp_gray.v|ip/nexa_isp/rtl/nexa_isp_unpack.v|ip/nexa_plic/rtl/nexa_apb_plic.v|ip/nexa_plic/rtl/nexa_plic_core.v|ip/nexa_plic/rtl/nexa_plic_gateway.v|ip/nexa_timer/rtl/nexa_apb_timer.v|ip/nexa_timer/rtl/nexa_timer_ch.v|ip/nexa_common/rtl/nexa_seq_div.v|ip/nexa_npu/rtl/nexa_npu_top.v|ip/nexa_npu/rtl/nexa_npu_ctrl.v|ip/nexa_npu/rtl/nexa_npu_axi_m.v|ip/nexa_npu/rtl/nexa_npu_core.v|ip/nexa_npu/rtl/nexa_npu_pool.v|ip/nexa_npu/rtl/nexa_npu_post.v|ip/nexa_npu/rtl/nexa_npu_mac_array.v|ip/nexa_npu/rtl/nexa_npu_mac_pe.v|ip/nexa_common/rtl/nexa_seq_mul.v|ip/nexa_common/rtl/nexa_sync_fifo.v|ip/nexa_common/rtl/nexa_ram_sdp.v|ip/nexa_cam/rtl/nexa_cam_if.v|ip/nexa_cam/rtl/nexa_dvp_rx.v|ip/nexa_common/rtl/nexa_async_fifo.v|ip/nexa_common/rtl/nexa_cdc_sync.v|ip/nexa_dma/rtl/nexa_dma.v|ip/nexa_cpu/rtl/nexa_cpu_top.v|ip/nexa_cpu/third_party/picorv32/picorv32.v|ip/nexa_bus/rtl/nexa_bus_top.v|ip/nexa_bus/nexa_bridge/rtl/nexa_axi2apb_bridge.v|ip/nexa_bus/nexa_apb/rtl/nexa_apb_sysctrl.v|ip/nexa_bus/nexa_apb/rtl/nexa_apb_regif.v|ip/nexa_bus/nexa_apb/rtl/nexa_apb_mux.v|ip/nexa_bus/nexa_axi/rtl/nexa_axi_regif.v|ip/nexa_bus/nexa_axi/rtl/nexa_axi_xbar.v|ip/nexa_bus/nexa_axi/rtl/nexa_axi_err_slave.v|ip/nexa_bus/nexa_axi/rtl/nexa_axil_reg_slice.v|ip/nexa_bus/nexa_axi/rtl/nexa_axi_skid.v|ip/nexa_boot_rom/rtl/nexa_boot_rom.v|ip/nexa_sram/rtl/nexa_axi_sram.v|ip/nexa_sram/rtl/nexa_mem_1rw.v|
+Z20 !s90 -sv|-work|work|-f|soc/nexa_soc_tb.f|
+!i113 0
+Z21 o-sv -work work -L mtiAvm -L mtiRnm -L mtiOvm -L mtiUvm -L mtiUPF -L infact
+Z22 !s92 -sv -work work +incdir+ip/nexa_common/rtl +incdir+ip/nexa_common/rtl +incdir+ip/nexa_common/rtl +incdir+ip/nexa_common/rtl +incdir+ip/nexa_common/rtl -L mtiAvm -L mtiRnm -L mtiOvm -L mtiUvm -L mtiUPF -L infact
+Z23 tCvgOpt 0 defaultOptions 1085333592
+vnexa_apb_mux
+R12
+R13
+R14
+!i10b 1
+!s100 N9CPYDDUkV4DnVPmjYo^c2
+IeEQIX]z=K[E5?KC?aRU8T1
+S1
+R4
+R15
+8ip/nexa_bus/nexa_apb/rtl/nexa_apb_mux.v
+Fip/nexa_bus/nexa_apb/rtl/nexa_apb_mux.v
+!i122 0
+L0 18 53
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_apb_plic
+R12
+R13
+R14
+!i10b 1
+!s100 Rn8=;X6Ge@b@gnH6LGm^@3
+IE`^RAc:;]H6R=j>ka9fzC0
+S1
+R4
+w1796043904
+8ip/nexa_plic/rtl/nexa_apb_plic.v
+Fip/nexa_plic/rtl/nexa_apb_plic.v
+!i122 0
+L0 48 350
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_apb_regif
+R12
+R13
+R14
+!i10b 1
+!s100 MNNiegG6^Mnk3g@?TblR_2
+I>W?Io9WQcSQ::S1cRYcIA1
+S1
+R4
+R15
+8ip/nexa_bus/nexa_apb/rtl/nexa_apb_regif.v
+Fip/nexa_bus/nexa_apb/rtl/nexa_apb_regif.v
+!i122 0
+L0 19 55
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_apb_sysctrl
+R12
+R13
+R14
+!i10b 1
+!s100 m:V4P@WP3n>;XAWL=6@S50
+Ijg`iE1@hYfe:JEZ_n_7eD0
+S1
+R4
+R15
+8ip/nexa_bus/nexa_apb/rtl/nexa_apb_sysctrl.v
+Fip/nexa_bus/nexa_apb/rtl/nexa_apb_sysctrl.v
+!i122 0
+L0 16 68
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_apb_timer
+R12
+R13
+R14
+!i10b 1
+!s100 X;>_=geoe6K7Yd=jUz7DB1
+ILcJjbihY]iBAE@jlKWRb=1
+S1
+R4
+w1796043829
+8ip/nexa_timer/rtl/nexa_apb_timer.v
+Fip/nexa_timer/rtl/nexa_apb_timer.v
+!i122 0
+L0 34 288
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_async_fifo
+R12
+R13
+R14
+!i10b 1
+!s100 6Q<`k^UW8=eeY>H_<Ya;S2
+I6;Bm8UbhG^l_98JNh^mPD1
+S1
+R4
+Z24 w1795765392
+8ip/nexa_common/rtl/nexa_async_fifo.v
+Fip/nexa_common/rtl/nexa_async_fifo.v
+!i122 0
+L0 31 145
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_axi2apb_bridge
+R12
+R13
+R14
+!i10b 1
+!s100 OlJJfW[^3o6<cJ<N2cMWg1
+IGnUeg2Z?FoUSWT^zO<hb^3
+S1
+R4
+R15
+8ip/nexa_bus/nexa_bridge/rtl/nexa_axi2apb_bridge.v
+Fip/nexa_bus/nexa_bridge/rtl/nexa_axi2apb_bridge.v
+!i122 0
+L0 19 193
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_axi_err_slave
+R12
+R13
+R14
+!i10b 1
+!s100 ^K0Q0gi:X97hmHi1>_U1d0
+Ig6azACBde^6T9[h6F8bfo2
+S1
+R4
+R15
 8ip/nexa_bus/nexa_axi/rtl/nexa_axi_err_slave.v
 Fip/nexa_bus/nexa_axi/rtl/nexa_axi_err_slave.v
 !i122 0
 L0 14 87
-Z4 VDg1SIo80bB@j0V0VzS_@n1
-Z5 OL;L;2025.2;82
+R16
+R17
 r1
 !s85 0
 31
-Z6 !s108 1795870449.000000
-!s107 ip/nexa_bus/nexa_axi/rtl/nexa_axi_err_slave.v|
-!s90 -work|work|+incdir+ip/nexa_common/rtl|ip/nexa_bus/nexa_axi/rtl/nexa_axi_err_slave.v|
+R18
+R19
+R20
 !i113 0
-Z7 o-work work -L mtiAvm -L mtiRnm -L mtiOvm -L mtiUvm -L mtiUPF -L infact
-Z8 !s92 -work work +incdir+ip/nexa_common/rtl -L mtiAvm -L mtiRnm -L mtiOvm -L mtiUvm -L mtiUPF -L infact
-Z9 tCvgOpt 0 defaultOptions 1085333592
-vnexa_axi_xbar
-2ip/nexa_bus/nexa_axi/rtl/nexa_axi_xbar.v
-R2
+R21
+R22
+R23
+vnexa_axi_regif
+R12
+R13
+R14
 !i10b 1
-!s100 eS3ZHeH4=CG_7iZG@b9Uz2
-ITo8;gF1JIBNS`AL`J:f4L3
-R1
-R3
+!s100 bESXabj_Md`efG8SLLjG=1
+Ifgb^l?kB[k0^W@SblFm3]3
+S1
+R4
+R15
+8ip/nexa_bus/nexa_axi/rtl/nexa_axi_regif.v
+Fip/nexa_bus/nexa_axi/rtl/nexa_axi_regif.v
+!i122 0
+L0 20 168
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_axi_skid
+R12
+R13
+R14
+!i10b 1
+!s100 c0=_g?Qkmf9zdD6Zoo5NK1
+IPB`Mn1GC]V9THT;@P361L1
+S1
+R4
+R15
+8ip/nexa_bus/nexa_axi/rtl/nexa_axi_skid.v
+Fip/nexa_bus/nexa_axi/rtl/nexa_axi_skid.v
+!i122 0
+L0 14 65
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_axi_sram
+R12
+R13
+R14
+!i10b 1
+!s100 jVRnOn1FZ7WK;4UnV:gKk1
+ISIkkcDVGB:0ANj[bF6n:O3
+S1
+R4
+R15
+8ip/nexa_sram/rtl/nexa_axi_sram.v
+Fip/nexa_sram/rtl/nexa_axi_sram.v
+!i122 0
+L0 25 202
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_axi_xbar
+R12
+R13
+R14
+!i10b 1
+!s100 N>=oXY2NZcKU93^eS9iVb0
+IhSKjjjCJzGINoUda^]I?V0
+S1
+R4
+R15
 8ip/nexa_bus/nexa_axi/rtl/nexa_axi_xbar.v
 Fip/nexa_bus/nexa_axi/rtl/nexa_axi_xbar.v
-!i122 1
+!i122 0
 L0 21 469
-R4
-R5
+R16
+R17
 r1
 !s85 0
 31
-R6
-!s107 ip/nexa_common/rtl/nexa_addr_map.vh|ip/nexa_bus/nexa_axi/rtl/nexa_axi_xbar.v|
-!s90 -work|work|+incdir+ip/nexa_common/rtl|ip/nexa_bus/nexa_axi/rtl/nexa_axi_xbar.v|
+R18
+R19
+R20
 !i113 0
-R7
-R8
-R9
-vtb_nexa_axi_xbar
-2ip/nexa_bus/tb/tb_nexa_axi_xbar.v
-!s110 1795870450
+R21
+R22
+R23
+vnexa_axil_reg_slice
+R12
+R13
+R14
 !i10b 1
-!s100 l0=KhM3Ro]YBQ0WJi[E4:1
-I2CkLhX_HnkCfl0[5K5INj1
-R1
-w1795870300
-8ip/nexa_bus/tb/tb_nexa_axi_xbar.v
-Fip/nexa_bus/tb/tb_nexa_axi_xbar.v
-!i122 2
-L0 39 764
+!s100 _b7i`3^F0QCc9S[c^59682
+I<Tj9R<L<I9=EOa=[T8:<g2
+S1
 R4
-R5
+R15
+8ip/nexa_bus/nexa_axi/rtl/nexa_axil_reg_slice.v
+Fip/nexa_bus/nexa_axi/rtl/nexa_axil_reg_slice.v
+!i122 0
+L0 13 85
+R16
+R17
 r1
 !s85 0
 31
-!s108 1795870450.000000
-!s107 ip/nexa_common/rtl/nexa_addr_map.vh|ip/nexa_bus/tb/tb_nexa_axi_xbar.v|
-!s90 -work|work|+incdir+ip/nexa_common/rtl|ip/nexa_bus/tb/tb_nexa_axi_xbar.v|
+R18
+R19
+R20
 !i113 0
-R7
-R8
-R9
+R21
+R22
+R23
+vnexa_boot_rom
+R12
+R13
+R14
+!i10b 1
+!s100 2XWDEGEl]?78WPciZe1M80
+IoMYWa_7WNPQh7cRU:XdVk2
+S1
+R4
+w1795765477
+8ip/nexa_boot_rom/rtl/nexa_boot_rom.v
+Fip/nexa_boot_rom/rtl/nexa_boot_rom.v
+!i122 0
+L0 26 69
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_bus_top
+R12
+R13
+R14
+!i10b 1
+!s100 0afnJ7ngE[CZ=06G@4f1g3
+I:;TZVLMilWQ8LioVM7=FO2
+S1
+R4
+R15
+8ip/nexa_bus/rtl/nexa_bus_top.v
+Fip/nexa_bus/rtl/nexa_bus_top.v
+!i122 0
+L0 30 364
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_cam_if
+R12
+R13
+R14
+!i10b 1
+!s100 ^9^3;Ymk6Ue]C@WE>IB;M0
+IYnOAYeJ]YPdi]VOjcL=3V2
+S1
+R4
+R24
+8ip/nexa_cam/rtl/nexa_cam_if.v
+Fip/nexa_cam/rtl/nexa_cam_if.v
+!i122 0
+L0 45 279
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_cdc_sync
+R12
+R13
+R14
+!i10b 1
+!s100 ]:9jJQ2iaVUiWcdFlbPc63
+I2=hj4D4n@V8V[C7;U=bGd2
+S1
+R4
+R24
+8ip/nexa_common/rtl/nexa_cdc_sync.v
+Fip/nexa_common/rtl/nexa_cdc_sync.v
+!i122 0
+L0 21 20
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_cpu_top
+R12
+R13
+R14
+!i10b 1
+!s100 =ZWMJOzMfN2]9JR?nkHzP0
+ITMG4OBZ1V]1Ck_QBZJgiZ0
+S1
+R4
+R15
+8ip/nexa_cpu/rtl/nexa_cpu_top.v
+Fip/nexa_cpu/rtl/nexa_cpu_top.v
+!i122 0
+L0 25 142
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_dma
+R12
+R13
+R14
+!i10b 1
+!s100 1lJc0NL[KfB:EiQ4mS8do3
+Ia]44;i;V]NCHkgz_bllEd2
+S1
+R4
+R15
+8ip/nexa_dma/rtl/nexa_dma.v
+Fip/nexa_dma/rtl/nexa_dma.v
+!i122 0
+L0 37 367
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_dvp_gen
+R12
+R13
+R14
+!i10b 1
+!s100 1JTKiK<j0nB7:KClN`0fZ0
+I^_UXab;FL3:2fSBbRaA`f3
+S1
+R4
+R24
+8ip/nexa_cam/rtl/nexa_dvp_gen.v
+Fip/nexa_cam/rtl/nexa_dvp_gen.v
+!i122 0
+L0 23 52
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_dvp_rx
+R12
+R13
+R14
+!i10b 1
+!s100 @b^=Bb34ZEKTmRIGYER>J0
+IkLQDPYEFZ=@BPiAe3aK6h2
+S1
+R4
+w1795766896
+8ip/nexa_cam/rtl/nexa_dvp_rx.v
+Fip/nexa_cam/rtl/nexa_dvp_rx.v
+!i122 0
+L0 37 206
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_isp_gray
+R12
+R13
+R14
+!i10b 1
+!s100 ?gaQ;C92Bd086Y6:IKT^i3
+IHz5;1UaKfhLN_5i`NH`6R3
+S1
+R4
+R24
+8ip/nexa_isp/rtl/nexa_isp_gray.v
+Fip/nexa_isp/rtl/nexa_isp_gray.v
+!i122 0
+L0 21 46
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_isp_pack
+R12
+R13
+R14
+!i10b 1
+!s100 0Cc[Qe>38N`cRn3PTdm>h1
+I<lR3eIaNeR0NH3RjVGLjL2
+S1
+R4
+R24
+8ip/nexa_isp/rtl/nexa_isp_pack.v
+Fip/nexa_isp/rtl/nexa_isp_pack.v
+!i122 0
+L0 25 41
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_isp_scale
+R12
+R13
+R14
+!i10b 1
+!s100 7_kQ[_X2DFW]zbAMg7LiU1
+IEHAmWYB@E4;Da4g<JMe<H0
+S1
+R4
+w1795847939
+8ip/nexa_isp/rtl/nexa_isp_scale.v
+Fip/nexa_isp/rtl/nexa_isp_scale.v
+!i122 0
+L0 37 227
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_isp_top
+R12
+R13
+R14
+!i10b 1
+!s100 ^Q`Y8ZD>NRz]kGX2KB2dF1
+IJZlBh@ANDi4:H;2iaToU:3
+S1
+R4
+R24
+8ip/nexa_isp/rtl/nexa_isp_top.v
+Fip/nexa_isp/rtl/nexa_isp_top.v
+!i122 0
+L0 56 382
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_isp_unpack
+R12
+R13
+R14
+!i10b 1
+!s100 :`R2c?ml`DT[gEmYhf97g2
+I0TP:g_JhjC>;TB4UmYz5f3
+S1
+R4
+R24
+8ip/nexa_isp/rtl/nexa_isp_unpack.v
+Fip/nexa_isp/rtl/nexa_isp_unpack.v
+!i122 0
+L0 24 67
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_mem_1rw
+R12
+R13
+R14
+!i10b 1
+!s100 <b[^nf8TGOc:15]Td`3FX2
+Ig6kl9aMhMAHPoF_ohigZZ0
+S1
+R4
+R15
+8ip/nexa_sram/rtl/nexa_mem_1rw.v
+Fip/nexa_sram/rtl/nexa_mem_1rw.v
+!i122 0
+L0 24 42
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_npu_axi_m
+R12
+R13
+R14
+!i10b 1
+!s100 WWUKT=1?YTeBf>@:>M=Bk0
+IK^=eGLUC3O`;VSH<XP6X<2
+S1
+R4
+R24
+8ip/nexa_npu/rtl/nexa_npu_axi_m.v
+Fip/nexa_npu/rtl/nexa_npu_axi_m.v
+!i122 0
+L0 28 247
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_npu_core
+R12
+R13
+R14
+!i10b 1
+!s100 ]@92B]X?>JO9?:YaQQ?dS0
+I?cdYf<cD7z57Gb=:>bdmK1
+S1
+R4
+Z25 w1795765393
+8ip/nexa_npu/rtl/nexa_npu_core.v
+Fip/nexa_npu/rtl/nexa_npu_core.v
+!i122 0
+L0 40 168
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_npu_ctrl
+R12
+R13
+R14
+!i10b 1
+!s100 :@V;Boa6SXRbO8CDn8jCn2
+I=CQWO@zh4oGC094XDFIVg2
+S1
+R4
+R25
+8ip/nexa_npu/rtl/nexa_npu_ctrl.v
+Fip/nexa_npu/rtl/nexa_npu_ctrl.v
+!i122 0
+L0 50 526
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_npu_mac_array
+R12
+R13
+R14
+!i10b 1
+!s100 dm9D6C6^iJ8j1iTOgY4A^0
+IVhW_WCMWS4lXEZi1;Sdd80
+S1
+R4
+R25
+8ip/nexa_npu/rtl/nexa_npu_mac_array.v
+Fip/nexa_npu/rtl/nexa_npu_mac_array.v
+!i122 0
+L0 21 35
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_npu_mac_pe
+R12
+R13
+R14
+!i10b 1
+!s100 c=lG>CjcQ;S6J8jBPVFCg1
+IWojk`ehb=Um6VJli5:dNT3
+S1
+R4
+R25
+8ip/nexa_npu/rtl/nexa_npu_mac_pe.v
+Fip/nexa_npu/rtl/nexa_npu_mac_pe.v
+!i122 0
+L0 36 79
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_npu_pool
+R12
+R13
+R14
+!i10b 1
+!s100 ?NLThF7=gBnf?_aK@E8fo1
+IlbTdXhPgadP<:e=JQUQn81
+S1
+R4
+R25
+8ip/nexa_npu/rtl/nexa_npu_pool.v
+Fip/nexa_npu/rtl/nexa_npu_pool.v
+!i122 0
+L0 31 116
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_npu_post
+R12
+R13
+R14
+!i10b 1
+!s100 LazFA75g4R0kkL`fSf[831
+IfzLkZ2MHiQg^D@k[>Do_i0
+S1
+R4
+R25
+8ip/nexa_npu/rtl/nexa_npu_post.v
+Fip/nexa_npu/rtl/nexa_npu_post.v
+!i122 0
+L0 27 73
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_npu_top
+R12
+R13
+R14
+!i10b 1
+!s100 134^T5@cZJ3bIk9Mz=@Q:3
+I7ASEFO6GTWjE8`jha8e5;2
+S1
+R4
+R25
+8ip/nexa_npu/rtl/nexa_npu_top.v
+Fip/nexa_npu/rtl/nexa_npu_top.v
+!i122 0
+L0 35 175
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_plic_core
+R12
+R13
+R14
+!i10b 1
+!s100 :KTXjLQ2Ofg:<NN:VVEXF1
+Ia2;S^1@SgRe1K>Dk71;a31
+S1
+R4
+w1796043884
+8ip/nexa_plic/rtl/nexa_plic_core.v
+Fip/nexa_plic/rtl/nexa_plic_core.v
+!i122 0
+L0 21 145
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_plic_gateway
+R12
+R13
+R14
+!i10b 1
+!s100 N=a;S`1GkAWH:MF:Zi4Xo0
+IbheYT;f0A64a<4ZPL6fcJ3
+S1
+R4
+w1796043882
+8ip/nexa_plic/rtl/nexa_plic_gateway.v
+Fip/nexa_plic/rtl/nexa_plic_gateway.v
+!i122 0
+L0 23 92
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_ram_sdp
+R12
+R13
+R14
+!i10b 1
+!s100 VSl4>VHAHk3YJ[8[P9]L:1
+I=GJIBMKBJ5=[K][F9805<1
+S1
+R4
+R24
+8ip/nexa_common/rtl/nexa_ram_sdp.v
+Fip/nexa_common/rtl/nexa_ram_sdp.v
+!i122 0
+L0 20 22
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_seq_div
+R12
+R13
+R14
+!i10b 1
+!s100 N[d6QN2fcNHmiknb0`Ch63
+IJfOONM1e@j>_aBFKRoXb72
+S1
+R4
+R24
+8ip/nexa_common/rtl/nexa_seq_div.v
+Fip/nexa_common/rtl/nexa_seq_div.v
+!i122 0
+L0 20 64
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_seq_mul
+R12
+R13
+R14
+!i10b 1
+!s100 MFSYHkO05?<YT`8TdaOa41
+InDf_9CO?63>WZD79jCoJ03
+S1
+R4
+R24
+8ip/nexa_common/rtl/nexa_seq_mul.v
+Fip/nexa_common/rtl/nexa_seq_mul.v
+!i122 0
+L0 19 62
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_soc_min
+R12
+R13
+R14
+!i10b 1
+!s100 bB0h1a_RM[=C9ldoh7f=F1
+IW9PII?S]X32BYImRlU=7W3
+S1
+R4
+w1796044302
+8soc/rtl/nexa_soc_min.v
+Fsoc/rtl/nexa_soc_min.v
+!i122 0
+L0 49 511
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_sync_fifo
+R12
+R13
+R14
+!i10b 1
+!s100 ]I^TZ@WNUhOo^bD;j=BF:3
+I;Ko9J>eM2R<Dc<OTbLn461
+S1
+R4
+R24
+8ip/nexa_common/rtl/nexa_sync_fifo.v
+Fip/nexa_common/rtl/nexa_sync_fifo.v
+!i122 0
+L0 20 58
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vnexa_timer_ch
+R12
+R13
+R14
+!i10b 1
+!s100 WnTk>g4jmUl4eVcNVJL3T1
+I0^9XJHW;490Zbn4zTL[zn3
+S1
+R4
+w1796043803
+8ip/nexa_timer/rtl/nexa_timer_ch.v
+Fip/nexa_timer/rtl/nexa_timer_ch.v
+!i122 0
+L0 24 89
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vpicorv32
+R12
+R13
+R14
+!i10b 1
+!s100 >ZR]o=:aoi6I<zL?nGcNZ3
+I9JRmhk]Mi:zbR8f;0JjgN1
+S1
+R4
+R24
+Z26 8ip/nexa_cpu/third_party/picorv32/picorv32.v
+Z27 Fip/nexa_cpu/third_party/picorv32/picorv32.v
+!i122 0
+L0 62 2106
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vpicorv32_axi
+R12
+R13
+R14
+!i10b 1
+!s100 =MKXP7>]e0IzmUcCa6TDh1
+IDh7^5dbOF?YzC0Y^n8z6o0
+S1
+R4
+R24
+R26
+R27
+!i122 0
+L0 2517 208
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vpicorv32_axi_adapter
+R12
+R13
+R14
+!i10b 1
+!s100 C=]49RdC=0g?CYWeM5T2j0
+I0aeXS>T6Qd4V_CBF=:b=?0
+S1
+R4
+R24
+R26
+R27
+!i122 0
+L0 2731 78
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vpicorv32_pcpi_div
+R12
+R13
+R14
+!i10b 1
+!s100 A>l0BJOEY<Z2bKzI]MBgS1
+IjiaWGbYP`f35UbV=0=UdO0
+S1
+R4
+R24
+R26
+R27
+!i122 0
+L0 2420 91
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vpicorv32_pcpi_fast_mul
+R12
+R13
+R14
+!i10b 1
+!s100 59hTW[<B;VWaDMi<][<zZ0
+IT:jAj5Ef1FYkGCLa3FHb>0
+S1
+R4
+R24
+R26
+R27
+!i122 0
+L0 2318 96
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vpicorv32_pcpi_mul
+R12
+R13
+R14
+!i10b 1
+!s100 8j0JT>ZM^8fKz[D=ijcUL0
+IBE??=HIUiTIXdEPkD;2U22
+S1
+R4
+R24
+R26
+R27
+!i122 0
+L0 2197 120
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vpicorv32_regs
+R12
+R13
+R14
+!i10b 1
+!s100 YaSoz1jH7V3IL:dFmCFmY2
+IdQEo@HL`23PO6:LVh3dG>2
+S1
+R4
+R24
+R26
+R27
+!i122 0
+L0 2174 17
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vpicorv32_wb
+R12
+R13
+R14
+!i10b 1
+!s100 gnN=WBjjPe6^5>M5BIYo91
+IoLP<0`^jHob80OPMLjObT2
+S1
+R4
+R24
+R26
+R27
+!i122 0
+L0 2815 235
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23
+vtb_nexa_soc_min
+R12
+R13
+R14
+!i10b 1
+!s100 =?7Q?PL16dFl053gzbM9:0
+Ii0h@OP6kT6zlFeCA3mP_P2
+S1
+R4
+w1795939121
+8soc/tb/tb_nexa_soc_min.v
+Fsoc/tb/tb_nexa_soc_min.v
+!i122 0
+L0 23 140
+R16
+R17
+r1
+!s85 0
+31
+R18
+R19
+R20
+!i113 0
+R21
+R22
+R23

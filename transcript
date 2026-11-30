@@ -1,48 +1,84 @@
-# do ip/nexa_bus/sim/run_xbar.do
+# do soc/sim/run_batch.do
+# ** Warning: (vdel-134) Unable to remove locked optimized design "_opt2".  Locker is trant@HUYEN.
+# ** Warning: (vlib-34) Library already exists at "work".
+# Errors: 0, Warnings: 1
 # Questa Altera Starter FPGA Edition-64 vlog 2025.2 Compiler 2025.05 May 31 2025
-# Start time: 19:54:09 on Nov 28,2026
-# vlog -work work "+incdir+ip/nexa_common/rtl" ip/nexa_bus/nexa_axi/rtl/nexa_axi_err_slave.v 
+# Start time: 20:12:13 on Nov 30,2026
+# vlog -sv -work work -f soc/nexa_soc_tb.f 
 # ** Note: (vlog-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# -- Compiling module nexa_mem_1rw
+# -- Compiling module nexa_axi_sram
+# -- Compiling module nexa_boot_rom
+# -- Compiling module nexa_axi_skid
+# -- Compiling module nexa_axil_reg_slice
 # -- Compiling module nexa_axi_err_slave
-# 
-# Top level modules:
-# 	nexa_axi_err_slave
-# End time: 19:54:09 on Nov 28,2026, Elapsed time: 0:00:00
-# Errors: 0, Warnings: 0
-# Questa Altera Starter FPGA Edition-64 vlog 2025.2 Compiler 2025.05 May 31 2025
-# Start time: 19:54:09 on Nov 28,2026
-# vlog -work work "+incdir+ip/nexa_common/rtl" ip/nexa_bus/nexa_axi/rtl/nexa_axi_xbar.v 
-# ** Note: (vlog-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
 # -- Compiling module nexa_axi_xbar
+# -- Compiling module nexa_axi_regif
+# -- Compiling module nexa_apb_mux
+# -- Compiling module nexa_apb_regif
+# -- Compiling module nexa_apb_sysctrl
+# -- Compiling module nexa_axi2apb_bridge
+# -- Compiling module nexa_bus_top
+# -- Compiling module picorv32
+# -- Compiling module picorv32_regs
+# -- Compiling module picorv32_pcpi_mul
+# -- Compiling module picorv32_pcpi_fast_mul
+# -- Compiling module picorv32_pcpi_div
+# -- Compiling module picorv32_axi
+# -- Compiling module picorv32_axi_adapter
+# -- Compiling module picorv32_wb
+# -- Compiling module nexa_cpu_top
+# -- Compiling module nexa_dma
+# -- Compiling module nexa_cdc_sync
+# -- Compiling module nexa_async_fifo
+# -- Compiling module nexa_dvp_rx
+# -- Compiling module nexa_cam_if
+# -- Compiling module nexa_ram_sdp
+# -- Compiling module nexa_sync_fifo
+# -- Compiling module nexa_seq_mul
+# -- Compiling module nexa_npu_mac_pe
+# -- Compiling module nexa_npu_mac_array
+# -- Compiling module nexa_npu_post
+# -- Compiling module nexa_npu_pool
+# -- Compiling module nexa_npu_core
+# -- Compiling module nexa_npu_axi_m
+# -- Compiling module nexa_npu_ctrl
+# -- Compiling module nexa_npu_top
+# -- Compiling module nexa_seq_div
+# -- Compiling module nexa_timer_ch
+# -- Compiling module nexa_apb_timer
+# -- Compiling module nexa_plic_gateway
+# -- Compiling module nexa_plic_core
+# -- Compiling module nexa_apb_plic
+# -- Compiling module nexa_isp_unpack
+# -- Compiling module nexa_isp_gray
+# -- Compiling module nexa_isp_scale
+# -- Compiling module nexa_isp_pack
+# -- Compiling module nexa_isp_top
+# -- Compiling module nexa_soc_min
+# -- Compiling module nexa_dvp_gen
+# -- Compiling module nexa_apb_dbgio
+# -- Compiling module tb_nexa_soc_min
 # 
 # Top level modules:
-# 	nexa_axi_xbar
-# End time: 19:54:09 on Nov 28,2026, Elapsed time: 0:00:00
+# 	nexa_axil_reg_slice
+# 	picorv32_regs
+# 	picorv32_wb
+# 	tb_nexa_soc_min
+# End time: 20:12:13 on Nov 30,2026, Elapsed time: 0:00:00
 # Errors: 0, Warnings: 0
-# Questa Altera Starter FPGA Edition-64 vlog 2025.2 Compiler 2025.05 May 31 2025
-# Start time: 19:54:10 on Nov 28,2026
-# vlog -work work "+incdir+ip/nexa_common/rtl" ip/nexa_bus/tb/tb_nexa_axi_xbar.v 
-# ** Note: (vlog-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
-# -- Compiling module tb_nexa_axi_xbar
-# ** Warning: ip/nexa_bus/tb/tb_nexa_axi_xbar.v(599): (vlog-2697) LSB 0 of part-select into 'where' is out of bounds.
-# ** Warning: ip/nexa_bus/tb/tb_nexa_axi_xbar.v(600): (vlog-2697) LSB 0 of part-select into 'where' is out of bounds.
-# ** Warning: ip/nexa_bus/tb/tb_nexa_axi_xbar.v(601): (vlog-2697) LSB 0 of part-select into 'where' is out of bounds.
-# ** Warning: ip/nexa_bus/tb/tb_nexa_axi_xbar.v(602): (vlog-2697) LSB 0 of part-select into 'where' is out of bounds.
-# 
-# Top level modules:
-# 	tb_nexa_axi_xbar
-# End time: 19:54:10 on Nov 28,2026, Elapsed time: 0:00:00
-# Errors: 0, Warnings: 4
 # ** Note: (vsim-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
-# vsim -onfinish stop work.tb_nexa_axi_xbar 
-# Start time: 19:54:10 on Nov 28,2026
+# vsim -onfinish stop work.tb_nexa_soc_min -gTIMEOUT_CYCLES=3000000 -gFW_HEX=soc/fw/build/test_bus.hex -gEXPECTED_BUS_ERR=6 
+# Start time: 20:12:14 on Nov 30,2026
 # ** Note: (vsim-3812) Design is being optimized...
 # ** Note: (vopt-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
-# ** Warning: ip/nexa_bus/tb/tb_nexa_axi_xbar.v(599): (vopt-2697) LSB 0 of part-select into 'where' is out of bounds.
-# ** Warning: ip/nexa_bus/tb/tb_nexa_axi_xbar.v(600): (vopt-2697) LSB 0 of part-select into 'where' is out of bounds.
-# ** Warning: ip/nexa_bus/tb/tb_nexa_axi_xbar.v(601): (vopt-2697) LSB 0 of part-select into 'where' is out of bounds.
-# ** Warning: ip/nexa_bus/tb/tb_nexa_axi_xbar.v(602): (vopt-2697) LSB 0 of part-select into 'where' is out of bounds.
-# ** Note: (vsim-12126) Error and warning message counts have been restored: Errors=0, Warnings=4.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2685) [TFMPC] - Too few port connections for 'picorv32_core'.  Expected 27, found 22.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_wstrb'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_wdata'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_addr'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_write'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_read'.
+# ** Note: (vsim-12126) Error and warning message counts have been restored: Errors=0, Warnings=6.
 # //  Questa Altera Starter FPGA Edition-64
 # //  Version 2025.2 win64 May 31 2025
 # //
@@ -57,23 +93,117 @@
 # // of the Customer's facilities without the express written permission of SISW,
 # // and may not be used in any way not expressly authorized by SISW.
 # //
-# Loading work.tb_nexa_axi_xbar(fast)
-# T0  address table sanity (3 masters, 7 slaves)
-# T1  decode matrix: every master x every slave, window edges and outside
-# T2  bursts of 2, 4, 8, 16 and 256 beats
-# T3  DECERR bursts and recovery
-# T4  3 masters read slave 1 back to back (round robin, no starvation)
-#     served 36 requests, max grant spread 1
-# T5  3 masters write slave 1 back to back (no interleaving)
-# T6  every master reads and writes at the same time
-# T7  random traffic, 60 transactions per master, random back-pressure
-#     round 0 done
-#     round 1 done
-#     round 2 done
-# TB RESULT: PASS
-# ** Note: $finish    : ip/nexa_bus/tb/tb_nexa_axi_xbar.v(793)
-#    Time: 139175 ns  Iteration: 1  Instance: /tb_nexa_axi_xbar
-# Break at ip/nexa_bus/tb/tb_nexa_axi_xbar.v line 793
-# Stopped at ip/nexa_bus/tb/tb_nexa_axi_xbar.v line 793
-# End time: 19:54:14 on Nov 28,2026, Elapsed time: 0:00:04
-# Errors: 0, Warnings: 4
+# Loading sv_std.std
+# Loading work.tb_nexa_soc_min(fast)
+# PASS: firmware OK in 12500 cycles, bus_err pulses = 6, HEX=600d600d LED=07f
+# ** Note: $finish    : soc/tb/tb_nexa_soc_min.v(159)
+#    Time: 128095 ns  Iteration: 1  Instance: /tb_nexa_soc_min
+# Break at soc/tb/tb_nexa_soc_min.v line 159
+# Stopped at soc/tb/tb_nexa_soc_min.v line 159
+# End time: 20:12:27 on Nov 30,2026, Elapsed time: 0:00:13
+# Errors: 0, Warnings: 6
+# ** Note: (vsim-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# vsim -onfinish stop work.tb_nexa_soc_min -gTIMEOUT_CYCLES=3000000 -gFW_HEX=soc/fw/build/test_cam.hex -gEXPECTED_BUS_ERR=0 
+# Start time: 20:12:28 on Nov 30,2026
+# ** Note: (vsim-3812) Design is being optimized...
+# ** Note: (vopt-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2685) [TFMPC] - Too few port connections for 'picorv32_core'.  Expected 27, found 22.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_wstrb'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_wdata'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_addr'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_write'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_read'.
+# ** Note: (vsim-12126) Error and warning message counts have been restored: Errors=0, Warnings=6.
+# Loading sv_std.std
+# Loading work.tb_nexa_soc_min(fast)
+# PASS: firmware OK in 39706 cycles, bus_err pulses = 0, HEX=600d600d LED=07f
+# ** Note: $finish    : soc/tb/tb_nexa_soc_min.v(159)
+#    Time: 400155 ns  Iteration: 1  Instance: /tb_nexa_soc_min
+# Break at soc/tb/tb_nexa_soc_min.v line 159
+# Stopped at soc/tb/tb_nexa_soc_min.v line 159
+# End time: 20:12:47 on Nov 30,2026, Elapsed time: 0:00:19
+# Errors: 0, Warnings: 6
+# ** Note: (vsim-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# vsim -onfinish stop work.tb_nexa_soc_min -gTIMEOUT_CYCLES=3000000 -gFW_HEX=soc/fw/build/test_cam1.hex -gEXPECTED_BUS_ERR=0 
+# Start time: 20:12:47 on Nov 30,2026
+# ** Note: (vsim-3812) Design is being optimized...
+# ** Note: (vopt-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2685) [TFMPC] - Too few port connections for 'picorv32_core'.  Expected 27, found 22.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_wstrb'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_wdata'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_addr'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_write'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_read'.
+# ** Note: (vsim-12126) Error and warning message counts have been restored: Errors=0, Warnings=6.
+# Loading sv_std.std
+# Loading work.tb_nexa_soc_min(fast)
+# PASS: firmware OK in 8329 cycles, bus_err pulses = 0, HEX=600d600d LED=07f
+# ** Note: $finish    : soc/tb/tb_nexa_soc_min.v(159)
+#    Time: 86385 ns  Iteration: 1  Instance: /tb_nexa_soc_min
+# Break at soc/tb/tb_nexa_soc_min.v line 159
+# Stopped at soc/tb/tb_nexa_soc_min.v line 159
+# End time: 20:13:01 on Nov 30,2026, Elapsed time: 0:00:14
+# Errors: 0, Warnings: 6
+# ** Note: (vsim-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# vsim -onfinish stop work.tb_nexa_soc_min -gTIMEOUT_CYCLES=3000000 -gFW_HEX=soc/fw/build/test_cam_dma.hex -gEXPECTED_BUS_ERR=0 
+# Start time: 20:13:02 on Nov 30,2026
+# ** Note: (vsim-3812) Design is being optimized...
+# ** Note: (vopt-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2685) [TFMPC] - Too few port connections for 'picorv32_core'.  Expected 27, found 22.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_wstrb'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_wdata'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_addr'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_write'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_read'.
+# ** Note: (vsim-12126) Error and warning message counts have been restored: Errors=0, Warnings=6.
+# Loading sv_std.std
+# Loading work.tb_nexa_soc_min(fast)
+# PASS: firmware OK in 53905 cycles, bus_err pulses = 0, HEX=600d600d LED=07f
+# ** Note: $finish    : soc/tb/tb_nexa_soc_min.v(159)
+#    Time: 542145 ns  Iteration: 1  Instance: /tb_nexa_soc_min
+# Break at soc/tb/tb_nexa_soc_min.v line 159
+# Stopped at soc/tb/tb_nexa_soc_min.v line 159
+# End time: 20:13:20 on Nov 30,2026, Elapsed time: 0:00:18
+# Errors: 0, Warnings: 6
+# ** Note: (vsim-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# vsim -onfinish stop work.tb_nexa_soc_min -gTIMEOUT_CYCLES=3000000 -gFW_HEX=soc/fw/build/test_isp.hex -gEXPECTED_BUS_ERR=0 
+# Start time: 20:13:21 on Nov 30,2026
+# ** Note: (vsim-3812) Design is being optimized...
+# ** Note: (vopt-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2685) [TFMPC] - Too few port connections for 'picorv32_core'.  Expected 27, found 22.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_wstrb'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_wdata'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_addr'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_write'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_read'.
+# ** Note: (vsim-12126) Error and warning message counts have been restored: Errors=0, Warnings=6.
+# Loading sv_std.std
+# Loading work.tb_nexa_soc_min(fast)
+# PASS: firmware OK in 133819 cycles, bus_err pulses = 0, HEX=600d600d LED=07f
+# ** Note: $finish    : soc/tb/tb_nexa_soc_min.v(159)
+#    Time: 1341285 ns  Iteration: 1  Instance: /tb_nexa_soc_min
+# Break at soc/tb/tb_nexa_soc_min.v line 159
+# Stopped at soc/tb/tb_nexa_soc_min.v line 159
+# End time: 20:13:38 on Nov 30,2026, Elapsed time: 0:00:17
+# Errors: 0, Warnings: 6
+# ** Note: (vsim-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# vsim -onfinish stop work.tb_nexa_soc_min -gTIMEOUT_CYCLES=3000000 -gFW_HEX=soc/fw/build/test_npu.hex -gEXPECTED_BUS_ERR=0 
+# Start time: 20:13:38 on Nov 30,2026
+# ** Note: (vsim-3813) Design is being optimized due to module recompilation...
+# ** Note: (vopt-220) 'C:/altera_lite/25.1std/questa_fse/win64/../modelsim.ini' is used as the ini file.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2685) [TFMPC] - Too few port connections for 'picorv32_core'.  Expected 27, found 22.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_wstrb'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_wdata'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_addr'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_write'.
+# ** Warning: ip/nexa_cpu/third_party/picorv32/picorv32.v(2674): (vopt-2718) [TFMPC] - Missing connection for port 'mem_la_read'.
+# ** Note: (vsim-12126) Error and warning message counts have been restored: Errors=0, Warnings=6.
+# Loading sv_std.std
+# Loading work.tb_nexa_soc_min(fast)
+# PASS: firmware OK in 692792 cycles, bus_err pulses = 0, HEX=600d600d LED=07f
+# ** Note: $finish    : soc/tb/tb_nexa_soc_min.v(159)
+#    Time: 6931015 ns  Iteration: 1  Instance: /tb_nexa_soc_min
+# Break at soc/tb/tb_nexa_soc_min.v line 159
+# Stopped at soc/tb/tb_nexa_soc_min.v line 159
+# End time: 20:14:41 on Nov 30,2026, Elapsed time: 0:01:03
+# Errors: 0, Warnings: 6

@@ -17,11 +17,13 @@
 //                HEX5..HEX0 = HEX_OUT[23:0]  (PASS -> 0D600D)
 //                SW[1:0] -> boot mode status register.
 //                FW_HEX selects the firmware image (copy the .hex next to the
-//                .qpf): "test_bus.hex" or "test_cam.hex".
-//                The generator frame (16 x 12 = 192 pixels) must match
-//                test_cam.c and the CAM_EXP_PIX parameter.
-//                pclk_q is a divide-by-2 register clock (test only). With a
-//                real camera, drive cam_pclk_i from the sensor PCLK pin.
+//                .qpf): "test_bus.hex", "test_cam.hex" or "test_cam1.hex".
+//                Camera 0 (front) stand-in: 16 x 12 = 192 pixels, pixel clock
+//                CLOCK_50 / 2, must match test_cam.c and CAM0_EXP_PIX.
+//                Camera 1 (down) stand-in: 8 x 6 = 48 pixels, pixel clock
+//                CLOCK_50 / 4, must match test_cam1.c and CAM1_EXP_PIX.
+//                pclk0_q / pclk1 are divided register clocks (test only). With
+//                real cameras, drive cam0_pclk_i / cam1_pclk_i from the PCLK pins.
 //------------------------------------------------------------------------------
 `timescale 1ns/1ps
 `include "nexa_addr_map.vh"
@@ -43,6 +45,9 @@ module de10_top (
     localparam GEN_W    = 16;
     localparam GEN_H    = 12;
     localparam GEN_PIX  = GEN_W * GEN_H;
+    localparam GEN1_W   = 8;
+    localparam GEN1_H   = 6;
+    localparam GEN1_PIX = GEN1_W * GEN1_H;
 
     localparam NUM_SLOTS = `NEXA_APB_NUM_SLOTS;
 
@@ -72,26 +77,45 @@ module de10_top (
     wire [NUM_SLOTS-1:0]    ext_pslverr = {{(NUM_SLOTS-1){1'b0}}, dbg_pslverr} << `NEXA_APB_GPIO;
     wire [NUM_SLOTS*32-1:0] ext_prdata  = {{(NUM_SLOTS*32-32){1'b0}}, dbg_prdata} << (`NEXA_APB_GPIO*32);
 
-    // ---------------- camera stand-in (pclk = CLOCK_50 / 2) ----------------
-    reg pclk_q = 1'b0;
-    always @(posedge CLOCK_50) pclk_q <= ~pclk_q;
+    // ---------------- camera 0 (front) stand-in, pclk = CLOCK_50 / 2 ----------------
+    reg pclk0_q = 1'b0;
+    always @(posedge CLOCK_50) pclk0_q <= ~pclk0_q;
 
-    reg [1:0] gen_rst_q = 2'b00;                    // async assert, sync release
-    always @(posedge pclk_q or negedge KEY[0]) begin
-        if (!KEY[0]) gen_rst_q <= 2'b00;
-        else         gen_rst_q <= {gen_rst_q[0], 1'b1};
+    reg [1:0] gen0_rst_q = 2'b00;                   // async assert, sync release
+    always @(posedge pclk0_q or negedge KEY[0]) begin
+        if (!KEY[0]) gen0_rst_q <= 2'b00;
+        else         gen0_rst_q <= {gen0_rst_q[0], 1'b1};
     end
 
-    wire       cam_vsync, cam_href;
-    wire [7:0] cam_data;
+    wire       cam0_vsync, cam0_href;
+    wire [7:0] cam0_data;
 
-    nexa_dvp_gen #(.WIDTH(GEN_W), .HEIGHT(GEN_H), .H_GAP(16), .V_BLANK(4)) u_cam_gen (
-        .pclk(pclk_q), .rst_n(gen_rst_q[1]), .en_i(1'b1),
-        .vsync_o(cam_vsync), .href_o(cam_href), .data_o(cam_data)
+    nexa_dvp_gen #(.WIDTH(GEN_W), .HEIGHT(GEN_H), .H_GAP(16), .V_BLANK(4)) u_cam0_gen (
+        .pclk(pclk0_q), .rst_n(gen0_rst_q[1]), .en_i(1'b1),
+        .vsync_o(cam0_vsync), .href_o(cam0_href), .data_o(cam0_data)
+    );
+
+    // ---------------- camera 1 (down) stand-in, pclk = CLOCK_50 / 4 ----------------
+    reg [1:0] pdiv1_q = 2'd0;
+    always @(posedge CLOCK_50) pdiv1_q <= pdiv1_q + 2'd1;
+    wire pclk1 = pdiv1_q[1];
+
+    reg [1:0] gen1_rst_q = 2'b00;                   // async assert, sync release
+    always @(posedge pclk1 or negedge KEY[0]) begin
+        if (!KEY[0]) gen1_rst_q <= 2'b00;
+        else         gen1_rst_q <= {gen1_rst_q[0], 1'b1};
+    end
+
+    wire       cam1_vsync, cam1_href;
+    wire [7:0] cam1_data;
+
+    nexa_dvp_gen #(.WIDTH(GEN1_W), .HEIGHT(GEN1_H), .H_GAP(16), .V_BLANK(4)) u_cam1_gen (
+        .pclk(pclk1), .rst_n(gen1_rst_q[1]), .en_i(1'b1),
+        .vsync_o(cam1_vsync), .href_o(cam1_href), .data_o(cam1_data)
     );
 
     // ---------------- SoC ----------------
-    nexa_soc_min #(.ROM_INIT_FILE(FW_HEX), .CAM_EXP_PIX(GEN_PIX)) u_soc (
+    nexa_soc_min #(.ROM_INIT_FILE(FW_HEX), .CAM0_EXP_PIX(GEN_PIX), .CAM1_EXP_PIX(GEN1_PIX)) u_soc (
         .clk        (CLOCK_50),
         .rst_ext_n  (KEY[0]),
         .boot_mode_i(SW[1:0]),
@@ -103,10 +127,14 @@ module de10_top (
         .apb_pwdata_o (apb_pwdata),  .apb_pstrb_o  (apb_pstrb),
         .apb_pready_i (ext_pready),  .apb_pslverr_i(ext_pslverr),
         .apb_prdata_i (ext_prdata),
-        .cam_pclk_i (pclk_q),
-        .cam_vsync_i(cam_vsync),
-        .cam_href_i (cam_href),
-        .cam_data_i (cam_data)
+        .cam0_pclk_i (pclk0_q),
+        .cam0_vsync_i(cam0_vsync),
+        .cam0_href_i (cam0_href),
+        .cam0_data_i (cam0_data),
+        .cam1_pclk_i (pclk1),
+        .cam1_vsync_i(cam1_vsync),
+        .cam1_href_i (cam1_href),
+        .cam1_data_i (cam1_data)
     );
 
     // heartbeat (~0.75 Hz toggle) proves clock and configuration

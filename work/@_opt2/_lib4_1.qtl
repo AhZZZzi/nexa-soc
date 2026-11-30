@@ -1,0 +1,1105 @@
+1—‡m·
+5AÒ≈4
+*π≈y∆4"§t≠ì6~„.˜ÔÒ+Üu∆·\¢_å+>™Vr
+„dcÀ»:›˘-Ìí∞¬&œ®…™¡—ÂYê´4∞3;º¢ã£+≠∆6¥‘ëEªÂ•w˙ë“bm≈<ﬁ⁄£4OÒñkí¢shÆ∫—«DT2_COUNT 65
+I 0 0
+I 1 0
+I 2 0
+I 3 0
+I 4 0
+I 5 0
+I 6 0
+I 7 0
+I 8 0
+I 9 0
+I 10 0
+I 11 0
+I 12 0
+I 14 0
+I 15 0
+I 17 0
+I 18 0
+I 20 0
+I 22 0
+I 13 0
+I 21 0
+I 16 0
+I 23 0
+I 19 0
+I 24 0
+I 25 0
+I 26 0
+I 27 0
+I 28 0
+I 29 0
+I 33 0
+I 48 0
+I 30 0
+I 31 0
+I 32 0
+I 34 0
+I 35 0
+I 51 0
+I 36 0
+I 37 0
+I 38 0
+I 39 0
+I 40 0
+I 41 0
+I 42 0
+I 43 0
+I 44 0
+I 45 0
+I 46 0
+I 47 0
+I 49 0
+I 50 0
+I 52 0
+I 53 0
+I 54 0
+I 57 0
+I 55 0
+I 58 0
+I 56 0
+I 59 0
+I 60 0
+I 61 0
+I 62 0
+I 63 0
+I 64 0
+a_isp/rtl/nexa_isp_gray.v
+Fip/nexa_isp/rtl/nexa_isp_gray.v
+!i122 0
+L0 21 46
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_isp_pack
+R12
+R13
+R14
+!i10b 1
+!s100 0Cc[Qe>38N`cRn3PTdm>h1
+I<lR3eIaNeR0NH3RjVGLjL2
+S1
+R4
+R20
+8ip/nexa_isp/rtl/nexa_isp_pack.v
+Fip/nexa_isp/rtl/nexa_isp_pack.v
+!i122 0
+L0 25 41
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_isp_scale
+R12
+R13
+R14
+!i10b 1
+!s100 7_kQ[_X2DFW]zbAMg7LiU1
+IEHAmWYB@E4;Da4g<JMe<H0
+S1
+R4
+w1795847939
+8ip/nexa_isp/rtl/nexa_isp_scale.v
+Fip/nexa_isp/rtl/nexa_isp_scale.v
+!i122 0
+L0 37 227
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_isp_top
+R12
+R13
+R14
+!i10b 1
+!s100 ^Q`Y8ZD>NRz]kGX2KB2dF1
+IJZlBh@ANDi4:H;2iaToU:3
+S1
+R4
+R20
+8ip/nexa_isp/rtl/nexa_isp_top.v
+Fip/nexa_isp/rtl/nexa_isp_top.v
+!i122 0
+L0 56 382
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_isp_unpack
+R12
+R13
+R14
+!i10b 1
+!s100 :`R2c?ml`DT[gEmYhf97g2
+I0TP:g_JhjC>;TB4UmYz5f3
+S1
+R4
+R20
+8ip/nexa_isp/rtl/nexa_isp_unpack.v
+Fip/nexa_isp/rtl/nexa_isp_unpack.v
+!i122 0
+L0 24 67
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_mem_1rw
+R12
+R13
+R14
+!i10b 1
+!s100 <b[^nf8TGOc:15]Td`3FX2
+Ig6kl9aMhMAHPoF_ohigZZ0
+S1
+R4
+R15
+8ip/nexa_sram/rtl/nexa_mem_1rw.v
+Fip/nexa_sram/rtl/nexa_mem_1rw.v
+!i122 0
+L0 24 42
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_npu_axi_m
+R12
+R13
+R14
+!i10b 1
+!s100 WWUKT=1?YTeBf>@:>M=Bk0
+IK^=eGLUC3O`;VSH<XP6X<2
+S1
+R4
+R20
+8ip/nexa_npu/rtl/nexa_npu_axi_m.v
+Fip/nexa_npu/rtl/nexa_npu_axi_m.v
+!i122 0
+L0 28 247
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_npu_core
+R12
+R13
+R14
+!i10b 1
+!s100 ]@92B]X?>JO9?:YaQQ?dS0
+I?cdYf<cD7z57Gb=:>bdmK1
+S1
+R4
+Z21 w1795765393
+8ip/nexa_npu/rtl/nexa_npu_core.v
+Fip/nexa_npu/rtl/nexa_npu_core.v
+!i122 0
+L0 40 168
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_npu_ctrl
+R12
+R13
+R14
+!i10b 1
+!s100 :@V;Boa6SXRbO8CDn8jCn2
+I=CQWO@zh4oGC094XDFIVg2
+S1
+R4
+R21
+8ip/nexa_npu/rtl/nexa_npu_ctrl.v
+Fip/nexa_npu/rtl/nexa_npu_ctrl.v
+!i122 0
+L0 50 526
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_npu_mac_array
+R12
+R13
+R14
+!i10b 1
+!s100 dm9D6C6^iJ8j1iTOgY4A^0
+IVhW_WCMWS4lXEZi1;Sdd80
+S1
+R4
+R21
+8ip/nexa_npu/rtl/nexa_npu_mac_array.v
+Fip/nexa_npu/rtl/nexa_npu_mac_array.v
+!i122 0
+L0 21 35
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_npu_mac_pe
+R12
+R13
+R14
+!i10b 1
+!s100 c=lG>CjcQ;S6J8jBPVFCg1
+IWojk`ehb=Um6VJli5:dNT3
+S1
+R4
+R21
+8ip/nexa_npu/rtl/nexa_npu_mac_pe.v
+Fip/nexa_npu/rtl/nexa_npu_mac_pe.v
+!i122 0
+L0 36 79
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_npu_pool
+R12
+R13
+R14
+!i10b 1
+!s100 ?NLThF7=gBnf?_aK@E8fo1
+IlbTdXhPgadP<:e=JQUQn81
+S1
+R4
+R21
+8ip/nexa_npu/rtl/nexa_npu_pool.v
+Fip/nexa_npu/rtl/nexa_npu_pool.v
+!i122 0
+L0 31 116
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_npu_post
+R12
+R13
+R14
+!i10b 1
+!s100 LazFA75g4R0kkL`fSf[831
+IfzLkZ2MHiQg^D@k[>Do_i0
+S1
+R4
+R21
+8ip/nexa_npu/rtl/nexa_npu_post.v
+Fip/nexa_npu/rtl/nexa_npu_post.v
+!i122 0
+L0 27 73
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_npu_top
+R12
+R13
+R14
+!i10b 1
+!s100 134^T5@cZJ3bIk9Mz=@Q:3
+I7ASEFO6GTWjE8`jha8e5;2
+S1
+R4
+R21
+8ip/nexa_npu/rtl/nexa_npu_top.v
+Fip/nexa_npu/rtl/nexa_npu_top.v
+!i122 0
+L0 35 175
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_plic_core
+R12
+R13
+R14
+!i10b 1
+!s100 :KTXjLQ2Ofg:<NN:VVEXF1
+Ia2;S^1@SgRe1K>Dk71;a31
+S1
+R4
+w1796043884
+8ip/nexa_plic/rtl/nexa_plic_core.v
+Fip/nexa_plic/rtl/nexa_plic_core.v
+!i122 0
+L0 21 145
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_plic_gateway
+R12
+R13
+R14
+!i10b 1
+!s100 N=a;S`1GkAWH:MF:Zi4Xo0
+IbheYT;f0A64a<4ZPL6fcJ3
+S1
+R4
+w1796043882
+8ip/nexa_plic/rtl/nexa_plic_gateway.v
+Fip/nexa_plic/rtl/nexa_plic_gateway.v
+!i122 0
+L0 23 92
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_ram_sdp
+R12
+R13
+R14
+!i10b 1
+!s100 VSl4>VHAHk3YJ[8[P9]L:1
+I=GJIBMKBJ5=[K][F9805<1
+S1
+R4
+R20
+8ip/nexa_common/rtl/nexa_ram_sdp.v
+Fip/nexa_common/rtl/nexa_ram_sdp.v
+!i122 0
+L0 20 22
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_seq_div
+R12
+R13
+R14
+!i10b 1
+!s100 N[d6QN2fcNHmiknb0`Ch63
+IJfOONM1e@j>_aBFKRoXb72
+S1
+R4
+R20
+8ip/nexa_common/rtl/nexa_seq_div.v
+Fip/nexa_common/rtl/nexa_seq_div.v
+!i122 0
+L0 20 64
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_seq_mul
+R12
+R13
+R14
+!i10b 1
+!s100 MFSYHkO05?<YT`8TdaOa41
+InDf_9CO?63>WZD79jCoJ03
+S1
+R4
+R20
+8ip/nexa_common/rtl/nexa_seq_mul.v
+Fip/nexa_common/rtl/nexa_seq_mul.v
+!i122 0
+L0 19 62
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_soc_min
+R12
+R13
+R14
+!i10b 1
+!s100 bB0h1a_RM[=C9ldoh7f=F1
+IW9PII?S]X32BYImRlU=7W3
+S1
+R4
+w1796044302
+8soc/rtl/nexa_soc_min.v
+Fsoc/rtl/nexa_soc_min.v
+!i122 0
+L0 49 511
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_sync_fifo
+R12
+R13
+R14
+!i10b 1
+!s100 ]I^TZ@WNUhOo^bD;j=BF:3
+I;Ko9J>eM2R<Dc<OTbLn461
+S1
+R4
+R20
+8ip/nexa_common/rtl/nexa_sync_fifo.v
+Fip/nexa_common/rtl/nexa_sync_fifo.v
+!i122 0
+L0 20 58
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vnexa_timer_ch
+R12
+R13
+R14
+!i10b 1
+!s100 WnTk>g4jmUl4eVcNVJL3T1
+I0^9XJHW;490Zbn4zTL[zn3
+S1
+R4
+w1796043803
+8ip/nexa_timer/rtl/nexa_timer_ch.v
+Fip/nexa_timer/rtl/nexa_timer_ch.v
+!i122 0
+L0 24 89
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vpicorv32
+R12
+R13
+R14
+!i10b 1
+!s100 >ZR]o=:aoi6I<zL?nGcNZ3
+I9JRmhk]Mi:zbR8f;0JjgN1
+S1
+R4
+R20
+Z22 8ip/nexa_cpu/third_party/picorv32/picorv32.v
+Z23 Fip/nexa_cpu/third_party/picorv32/picorv32.v
+!i122 0
+L0 62 2106
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vpicorv32_axi
+R12
+R13
+R14
+!i10b 1
+!s100 =MKXP7>]e0IzmUcCa6TDh1
+IDh7^5dbOF?YzC0Y^n8z6o0
+S1
+R4
+R20
+R22
+R23
+!i122 0
+L0 2517 208
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vpicorv32_axi_adapter
+R12
+R13
+R14
+!i10b 1
+!s100 C=]49RdC=0g?CYWeM5T2j0
+I0aeXS>T6Qd4V_CBF=:b=?0
+S1
+R4
+R20
+R22
+R23
+!i122 0
+L0 2731 78
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vpicorv32_pcpi_div
+R12
+R13
+R14
+!i10b 1
+!s100 A>l0BJOEY<Z2bKzI]MBgS1
+IjiaWGbYP`f35UbV=0=UdO0
+S1
+R4
+R20
+R22
+R23
+!i122 0
+L0 2420 91
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vpicorv32_pcpi_fast_mul
+R12
+R13
+R14
+!i10b 1
+!s100 59hTW[<B;VWaDMi<][<zZ0
+IT:jAj5Ef1FYkGCLa3FHb>0
+S1
+R4
+R20
+R22
+R23
+!i122 0
+L0 2318 96
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vpicorv32_pcpi_mul
+R12
+R13
+R14
+!i10b 1
+!s100 8j0JT>ZM^8fKz[D=ijcUL0
+IBE??=HIUiTIXdEPkD;2U22
+S1
+R4
+R20
+R22
+R23
+!i122 0
+L0 2197 120
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vpicorv32_regs
+R12
+R13
+R14
+!i10b 1
+!s100 YaSoz1jH7V3IL:dFmCFmY2
+IdQEo@HL`23PO6:LVh3dG>2
+S1
+R4
+R20
+R22
+R23
+!i122 0
+L0 2174 17
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vpicorv32_wb
+R12
+R13
+R14
+!i10b 1
+!s100 gnN=WBjjPe6^5>M5BIYo91
+IoLP<0`^jHob80OPMLjObT2
+S1
+R4
+R20
+R22
+R23
+!i122 0
+L0 2815 235
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+vtb_nexa_soc_min
+R12
+R13
+R14
+!i10b 1
+!s100 =?7Q?PL16dFl053gzbM9:0
+Ii0h@OP6kT6zlFeCA3mP_P2
+S1
+R4
+w1795939121
+8soc/tb/tb_nexa_soc_min.v
+Fsoc/tb/tb_nexa_soc_min.v
+!i122 0
+L0 23 140
+R16
+R17
+r1
+!s85 0
+31
+!i113 0
+R18
+R19
+m255
+K4
+z2
+!s8c locked
+!s11f vlog 2025.2 2025.05, May 31 2025
+!s95 MTI
+cModel Technology Builtin Library
+13
+!s112 1.1
+!i10d 8192
+!i10e 25
+!i10f 100
+dD:/workdir/bata/job_data/jobid.3230536/modeltech
+XMTI_CSTDLIB
+Z0 2verilog_src/dpi_cpack/dpi_cpackages.sv
+Z1 DXx4 work 3 STD 0 22 mEKA<a1W:[8@X9WkVldDI2
+Z2 !s110 1748706756
+!i10b 1
+!s100 icQCI_Oj3>0h:SB`A4JWn0
+Ig3R]az[kX39c0fHE[:>gH3
+S1
+!s86 1
+Z3 d$QUESTASIM_DIR/..
+Z4 w1748706436
+Z5 8verilog_src/dpi_cpack/dpi_cpackages.sv
+Z6 Fverilog_src/dpi_cpack/dpi_cpackages.sv
+!i122 3
+Z7 L0 17 0
+Vg3R]az[kX39c0fHE[:>gH3
+Z8 OL;L;2025.2;82
+r1
+!s85 0
+31
+!i113 1
+Z9 o-suppress 12110 -debuglib -u -sv -s -work sv_std -dirpath {$QUESTASIM_DIR/..} -L mtiAvm -L mtiRnm -L mtiOvm -L mtiUvm -L mtiUPF -L infact
+Z10 tCvgOpt 0 defaultOptions 1085333592
+n@m@t@i_@c@s@t@d@l@i@b
+Xmti_cstdlib
+R0
+Z11 DXx4 work 3 std 0 22 @5XbY]_OacJl=`ToSm<M^0
+R2
+!i10b 1
+!s100 OW0mb1CF=jV3nlik?oMRV0
+I4D<XWSUZS_B;RY>9c2L<61
+S1
+R3
+R4
+R5
+R6
+!i122 2
+R7
+V4D<XWSUZS_B;RY>9c2L<61
+R8
+r1
+!s85 0
+31
+!i113 1
+Z12 o-suppress 12110 -debuglib -sv -s -work sv_std -dirpath {$QUESTASIM_DIR/..} -L mtiAvm -L mtiRnm -L mtiOvm -L mtiUvm -L mtiUPF -L infact
+R10
+XMTI_CSTRING
+R0
+R1
+R2
+!i10b 1
+!s100 kDlQo?nkDBVoK<AS]3QjD1
+Ia06d:aFfLmNkloHfh<NZ50
+S1
+!s86 1
+R3
+R4
+R5
+R6
+!i122 3
+Z13 L0 28 0
+Va06d:aFfLmNkloHfh<NZ50
+R8
+r1
+!s85 0
+31
+!i113 1
+R9
+R10
+n@m@t@i_@c@s@t@r@i@n@g
+Xmti_cstring
+R0
+R11
+R2
+!i10b 1
+!s100 KaVS423PbHN8BiZUD@GGL2
+IYU6BfX68=kSnO<_TmXZ9F3
+S1
+R3
+R4
+R5
+R6
+!i122 2
+R13
+VYU6BfX68=kSnO<_TmXZ9F3
+R8
+r1
+!s85 0
+31
+!i113 1
+R12
+R10
+XMTI_DEBUG
+R0
+R1
+R2
+!i10b 1
+!s100 TB]^ezUTiRTalgCgbO]<l3
+IVh_l?Ia]>ba2BkhmFAjlD0
+S1
+!s86 1
+R3
+R4
+R5
+R6
+!i122 3
+Z14 L0 47 0
+VVh_l?Ia]>ba2BkhmFAjlD0
+R8
+r1
+!s85 0
+31
+!i113 1
+R9
+R10
+n@m@t@i_@d@e@b@u@g
+Xmti_debug
+R0
+R11
+R2
+!i10b 1
+!s100 ^b=Bi@Q2JjgYiFl;:40Sc1
+Inn:5[XSoN9_cOmD6JAz;;3
+S1
+R3
+R4
+R5
+R6
+!i122 2
+R14
+Vnn:5[XSoN9_cOmD6JAz;;3
+R8
+r1
+!s85 0
+31
+!i113 1
+R12
+R10
+XMTI_FCOVER
+Z15 2verilog_src/mti_sv/fcover.sv
+R1
+Z16 !s110 1748706757
+!i10b 1
+!s100 fK:8]FFZh3P`7Fl@:5aC70
+ICU:=z<8;igl@N08eba9HH1
+S1
+!s86 1
+R3
+Z17 w1748706435
+Z18 8verilog_src/mti_sv/fcover.sv
+Z19 Fverilog_src/mti_sv/fcover.sv
+!i122 7
+Z20 L0 5 0
+VCU:=z<8;igl@N08eba9HH1
+R8
+r1
+!s85 0
+31
+!i113 1
+R9
+R10
+n@m@t@i_@f@c@o@v@e@r
+Xmti_fcover
+R15
+R11
+R16
+!i10b 1
+!s100 efa[11Ul`>0g6:zg_Xi1E0
+Imji0Xf^A[H:W>R?^b6?1]3
+S1
+R3
+R17
+R18
+R19
+!i122 6
+R20
+Vmji0Xf^A[H:W>R?^b6?1]3
+R8
+r1
+!s85 0
+31
+!i113 1
+R12
+R10
+XMTI_FLI
+R0
+R1
+R2
+!i10b 1
+!s100 n_2PQUlSo15MDNG48]QWl2
+IDhm1NmPNVeIo4gK[Xj5b[2
+S1
+!s86 1
+R3
+R4
+R5
+R6
+!i122 3
+Z21 L0 4 0
+VDhm1NmPNVeIo4gK[Xj5b[2
+R8
+r1
+!s85 0
+31
+!i113 1
+R9
+R10
+n@m@t@i_@f@l@i
+Xmti_fli
+R0
+R11
+R2
+!i10b 1
+!s100 kSbeP86I0@SfQi;i57@W00
+I4Zl?bj?EVlelzHCQEN^KA0
+S1
+R3
+R4
+R5
+R6
+!i122 2
+R21
+V4Zl?bj?EVlelzHCQEN^KA0
+R8
+r1
+!s85 0
+31
+!i113 1
+R12
+R10
+XMTI_SCDPI
+Z22 2verilog_src/dpi_cpack/scdpi.sv
+R1
+R2
+!i10b 1
+!s100 L3B:Y?;k0V0PDi<?0ec=93
+I15Y]_eL`U1BC6c<;j]XB93
+S1
+!s86 1
+R3
+R4
+Z23 8verilog_src/dpi_cpack/scdpi.sv
+Z24 Fverilog_src/dpi_cpack/scdpi.sv
+!i122 5
+Z25 L0 1 0
+V15Y]_eL`U1BC6c<;j]XB93
+R8
+r1
+!s85 0
+31
+!i113 1
+R9
+R10
+n@m@t@i_@s@c@d@p@i
+Xmti_scdpi
+R22
+R11
+R2
+!i10b 1
+!s100 Y]PX:=_5`zJ63fMJVe^_M3
+Ig36[g<zzzMmVK7T35d_BA2
+S1
+R3
+R4
+R23
+R24
+!i122 4
+R25
+Vg36[g<zzzMmVK7T35d_BA2
+R8
+r1
+!s85 0
+31
+!i113 1
+R12
+R10
+XSTD
+Z26 2verilog_src/std/std.sv
+Z27 !s110 1748706755
+!i10b 1
+!s100 BNXcMmT2>RnOQE6iB0?N]2
+ImEKA<a1W:[8@X9WkVldDI2
+S1
+!s86 1
+R3
+R4
+Z28 8verilog_src/std/std.sv
+Z29 Fverilog_src/std/std.sv
+!i122 1
+Z30 L0 6 0
+VmEKA<a1W:[8@X9WkVldDI2
+R8
+r1
+!s85 0
+31
+!i113 1
+R9
+R10
+n@s@t@d
+Xstd
+R26
+R27
+!i10b 1
+!s100 =MY1XF[6VR6iJPCIO9^YB1
+I@5XbY]_OacJl=`ToSm<M^0
+S1
+R3
+R4
+R28
+R29
+!i122 0
+R30
+V@5XbY]_OacJl=`ToSm<M^0
+R8
+r1
+!s85 0
+31
+!i113 1
+R12
+R10
+0
+23 C:/UAV_AI_SoC/nexa/work 15 tb_nexa_soc_min 4 fast 0 0 49341 6272 0
+S 0 2
+P 8 1 1 0  49341 0 236568 0 0 0 0 0 0 0 0 0 0 0 6 6 0 0 0
+J 1 236568 1.000000 1 6422528 0 0 0 0
+O C:/altera_lite/25.1std/questa_fse/win64/voptk2.exe
+O -refresh
+O -jsubproc
+O -nolock
+O -stats=none
+O -nologo
+O -allow_unnamed
+O -suppress
+O 1979
+O -suppress
+O 167
+O -o
+O _opt2
+O -work
+O work
+O -quiet
+O -opt=nocgRM
+O -jmem_size
+O 1966080
+O -noenableprofile
+O -enableprofile1
+DPI_GLOBALS 0 0
+VOPT_STATS 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000 0.000000
+VHDL_GLOBALS 0
+      Ç                 "     Ç >         Ç                 #     Ç D         Ç    !     Ç    $     Ç D         Ç    "     Ç    %     Ç      ∞J      ˇˇ    &     Ç ?    %     Ç                 '     Ç C    &     Ç                 (     Ç      ¥J      ˇˇ    )     Ç ?    (     Ç                 *     Ç C    )     Ç                 +     Ç 8    '     Ç    ,     Ç C    +     Ç    ˇ             -     Ç C    ,     Ç                 .     Ç 8    *     Ç    /     Ç C    .     Ç    ˇ             0     Ç C    /     Ç                 1     Ç D    -     Ç    0     Ç     2     Ç >    1     Ç                 3     Ç >    0     Ç                 4     Ç D    #     Ç    2     Ç    5     Ç D    $     Ç    3     Ç    6     Ç      ∞J      ˇˇ    7     Ç C    6     Ç                 8     Ç      ¥J      ˇˇ    9     Ç C    8     Ç                 :     Ç 8    7     Ç    ;     Ç C    :     Ç    ˇ             <     Ç C    ;     Ç                 =     Ç 8    9     Ç    >     Ç C    =     Ç    ˇ             ?     Ç C    >     Ç                 @     Ç D    <     Ç    ?     Ç     A     Ç D    4     Ç    @     Ç    B     Ç D    5     Ç    ?     Ç           ˚ˇ/    A     Ç           ˚ˇ/    B     Ç    0á      ˇˇó    ®"      ˚ˇó              ó           ˚ˇó              ó    Ä         ó    –á      ˇˇó              ó    |      ˇˇõ           ¸ˇû    V         û    w      ˇˇü            ˇˇ â    Èˇˇˇˇˇˇˇã    4R04R0                                       0       ˛_ÎﬂƒS4.[”ÂøŒÃ+_W]ÔDÒòtíÎ÷ÑÜX–_\j‰∏ç*™–◊≈õ≈1†∫ú·ã}L¯¥1⁄n‘jU:%F§œ{›\~PPudπ„&ÜàMG¿<)wÍ”oÃ4EÄsí≤Q„Xz¿«YË¥º÷Ω4˚F®b[ØÔŸZ∆lU‡¶ƒiÖ6˜b`OY<ªT‡w _YàêU'¯Xñ∂nÖÌZI)'*¿Íˇí¸¢UÿÍbÒK¿´∂ºÕãüå5mÏÊUºd√üxÄT∏‚ÿÜ Ó˙O4≠`/iGw]•}¢Ì2YœA$>M4ØΩ=â⁄À∏⁄iŒ C&µ(€T÷CˇÇÏ®k=C∏/˘e4P≈¸¡2‡Ωs˜æÒ!≥_¡ﬁ€ ‹£_D:}ˇà‹b˚ô‘	8éä<Ó¯æˆ\ ¶=˝VU^7ß
+3oö;ÙF–À9~È‡ö≠ZÆâ8…iƒQ„O8±-∆œTäq2Æ6F75¡$& cª{ÒHÛ-ﬁ2áªêäœH√«Î¨ˆVsñ4;9zµ

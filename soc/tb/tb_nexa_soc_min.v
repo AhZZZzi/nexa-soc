@@ -13,6 +13,7 @@
 //                Select it on the vsim line, for example:
 //                  test_bus : -gFW_HEX=soc/fw/test_bus.hex -gEXPECTED_BUS_ERR=4
 //                  test_cam : -gFW_HEX=soc/fw/test_cam.hex -gEXPECTED_BUS_ERR=0
+//                  test_cam1 : -gFW_HEX=soc/fw/build/test_cam1.hex -gEXPECTED_BUS_ERR=0
 //                PASS code 0x600D600D, FAIL code 0xDEAD00xx.
 //                Also checks the number of bus_err_o pulses.
 //------------------------------------------------------------------------------
@@ -57,20 +58,30 @@ module tb_nexa_soc_min;
     wire [NUM_SLOTS-1:0]    ext_pslverr = {{(NUM_SLOTS-1){1'b0}}, dbg_pslverr} << `NEXA_APB_GPIO;
     wire [NUM_SLOTS*32-1:0] ext_prdata  = {{(NUM_SLOTS*32-32){1'b0}}, dbg_prdata} << (`NEXA_APB_GPIO*32);
 
-    // ---------------- camera stand-in: DVP pattern generator ----------------
-    // 16 x 12 frame (192 pixels); keep in sync with test_cam.c and de10_top.v
-    reg pclk = 1'b0;
-    always #20 pclk = ~pclk;                     // 25 MHz, asynchronous to clk
+    // ---------------- camera stand-ins: DVP pattern generators ----------------
+    // camera 0: 16 x 12 (192 pixels), keep in sync with test_cam.c and de10_top.v
+    // camera 1:  8 x  6 ( 48 pixels), keep in sync with test_cam1.c and de10_top.v
+    reg pclk0 = 1'b0;
+    always #20 pclk0 = ~pclk0;                   // 25 MHz, asynchronous to clk
+    reg pclk1 = 1'b0;
+    always #40 pclk1 = ~pclk1;                   // 12.5 MHz, asynchronous to both
 
-    wire       cam_vsync, cam_href;
-    wire [7:0] cam_data;
+    wire       cam0_vsync, cam0_href;
+    wire [7:0] cam0_data;
+    wire       cam1_vsync, cam1_href;
+    wire [7:0] cam1_data;
 
-    nexa_dvp_gen #(.WIDTH(16), .HEIGHT(12), .H_GAP(16), .V_BLANK(4)) u_cam_gen (
-        .pclk(pclk), .rst_n(rst_ext_n), .en_i(1'b1),
-        .vsync_o(cam_vsync), .href_o(cam_href), .data_o(cam_data)
+    nexa_dvp_gen #(.WIDTH(16), .HEIGHT(12), .H_GAP(16), .V_BLANK(4)) u_cam0_gen (
+        .pclk(pclk0), .rst_n(rst_ext_n), .en_i(1'b1),
+        .vsync_o(cam0_vsync), .href_o(cam0_href), .data_o(cam0_data)
     );
 
-    nexa_soc_min #(.ROM_INIT_FILE(FW_HEX), .CAM_EXP_PIX(192)) dut (
+    nexa_dvp_gen #(.WIDTH(8), .HEIGHT(6), .H_GAP(16), .V_BLANK(4)) u_cam1_gen (
+        .pclk(pclk1), .rst_n(rst_ext_n), .en_i(1'b1),
+        .vsync_o(cam1_vsync), .href_o(cam1_href), .data_o(cam1_data)
+    );
+
+    nexa_soc_min #(.ROM_INIT_FILE(FW_HEX), .CAM0_EXP_PIX(192), .CAM1_EXP_PIX(48)) dut (
         .clk        (clk),
         .rst_ext_n  (rst_ext_n),
         .boot_mode_i(2'b00),
@@ -82,10 +93,14 @@ module tb_nexa_soc_min;
         .apb_pwdata_o (apb_pwdata),  .apb_pstrb_o  (apb_pstrb),
         .apb_pready_i (ext_pready),  .apb_pslverr_i(ext_pslverr),
         .apb_prdata_i (ext_prdata),
-        .cam_pclk_i (pclk),
-        .cam_vsync_i(cam_vsync),
-        .cam_href_i (cam_href),
-        .cam_data_i (cam_data)
+        .cam0_pclk_i (pclk0),
+        .cam0_vsync_i(cam0_vsync),
+        .cam0_href_i (cam0_href),
+        .cam0_data_i (cam0_data),
+        .cam1_pclk_i (pclk1),
+        .cam1_vsync_i(cam1_vsync),
+        .cam1_href_i (cam1_href),
+        .cam1_data_i (cam1_data)
     );
 
     // ---------------- bus error counter ----------------

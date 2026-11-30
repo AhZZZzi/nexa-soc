@@ -3,6 +3,7 @@
    Progress on LEDs, result on HEX (PASS -> 0D600D, FAIL -> DEAD00xx).
    Registers and addresses come from common/nexa_map.h. */
 #include "nexa_map.h"
+#include "nexa_isp.h"
 
 #define FRAME_W_LOG2  4u        /* 16 pixels per line: keep in sync with de10_top.v / tb */
 #define FRAME_W       (1u << FRAME_W_LOG2)
@@ -60,6 +61,8 @@ int main(void)
     /* 1-2: camera is there and the DMA reports a stream-capable register map */
     if ((CAM_INFO & 0xFFFFu) != 0x0006u) fail(1);
     if (DMA_XFER != 0u)                  fail(2);
+    /* the DMA stream comes from the ISP: enable it as an identity stage (1:1) */
+    if (!isp_setup(FRAME_W, FRAME_H, 0u, 0u, FRAME_W, FRAME_H, 1u, 1u, 0u)) fail(20);
     DBG_LED = 0x003u;
 
     /* 3-8: frame exactly as long as LEN, DMA ends on LEN and on tlast together */

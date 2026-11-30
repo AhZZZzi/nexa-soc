@@ -8,32 +8,48 @@
 //                SYSCTRL). Board-specific peripherals are NOT inside: the APB
 //                master side is exported (apb_*_o / apb_*_i).
 //  Clock/Reset : clk / rst_n (async assert, sync release inside)
-//  Version     : 1.6
+//  Version     : 1.8
 //  Notes       : - Master vector order in nexa_bus_top is {NPU, DMA, CPU}.
 //                  CPU = lowest field, DMA = middle, NPU = highest.
 //                - External AXI slaves: 0 = DMA registers (0x2000_0000),
-//                  1 = NPU registers (0x2001_0000), 2 = camera IF (0x2002_0000),
-//                  3 = DDR (error slave). Error slaves answer DECERR and
-//                  never hang the bus; replace each one when its block exists.
-//                - DMA interrupt -> PicoRV32 irq[3], camera -> irq[4],
-//                  NPU -> irq[5] (all masked by default).
-//                - The camera pixel stream feeds the DMA stream input. With
-//                  DMA.CTRL.STREAM = 1 and CAM.CTRL.SRC = 1 a frame goes
-//                  straight into memory; with CAM.CTRL.SRC = 0 the CPU reads it
-//                  through the camera DATA register.
-//                - cam_pclk_i is asynchronous to clk (the camera IF has its own
-//                  reset synchroniser and clock-domain crossing).
+//                  1 = NPU registers (0x2001_0000), 2 = camera 0 IF (0x2002_0000),
+//                  3 = DDR (error slave), 4 = camera 1 IF (0x2003_0000).
+//                  Error slaves answer DECERR and never hang the bus; replace
+//                  each one when its block exists.
+//                - Two cameras: cam0 = front (tracking), cam1 = down (landing,
+//                  optical flow). Each has its own nexa_cam_if, register window,
+//                  DVP pins and pixel clock.
+//                - DMA interrupt -> PicoRV32 irq[3], camera 0 -> irq[4],
+//                  NPU -> irq[5], camera 1 -> irq[6], ISP -> irq[7],
+//                  PLIC -> irq[8], Timer -> irq[9] (all masked by default).
+//                - Timer (APB slot 1, 0x4000_1000) and PLIC (APB slot 2,
+//                  0x4000_2000) are inside nexa_soc_min (hidden from apb_psel_o).
+//                  PLIC sources: 1..4 = Timer ch0..3, 5 = DMA, 6 = CAM0,
+//                  7 = NPU, 8 = CAM1, 9 = ISP, 10 = CPU bus_err, 11..16 = 0.
+//                - ISP (APB slot 24, 0x4001_8000) sits between the cameras and
+//                  the DMA: input 0 = camera 0 stream (front), input 1 = camera 1
+//                  stream (down), output stream -> DMA stream input. With
+//                  DMA.CTRL.STREAM = 1 and CAM.CTRL.SRC = 1 a frame goes camera
+//                  -> ISP -> DMA -> memory; the ISP must be enabled (use 1:1 for
+//                  a raw copy). With CAM.CTRL.SRC = 0 the CPU reads the frame
+//                  through the camera DATA register, the ISP is not involved.
+//                - ISP interrupt -> PicoRV32 irq[7]. The ISP slot is internal:
+//                  it is hidden from the exported APB (apb_psel_o) and answers
+//                  by itself, whatever the board top returns for that slot.
+//                - cam0_pclk_i and cam1_pclk_i are asynchronous to clk (each
+//                  camera IF has its own reset synchroniser and clock-domain
+//                  crossing).
 //                - APB slots 1..31 are exported. The integrator (board top or
 //                  testbench) must answer EVERY slot marked in NEXA_APB_SLOT_EN:
 //                  PREADY=1, PSLVERR=0, PRDATA=0 where no peripheral exists.
 //                  rst_n_o is the synchronised reset for those peripherals.
 //------------------------------------------------------------------------------
-`timescale 1ns/1ps
 `include "nexa_addr_map.vh"
 
 module nexa_soc_min #(
     parameter ROM_INIT_FILE = "soc/fw/build/test_bus.hex",
-    parameter CAM_EXP_PIX   = 76800            // expected pixels per camera frame
+    parameter CAM0_EXP_PIX  = 76800,           // expected pixels per camera 0 frame
+    parameter CAM1_EXP_PIX  = 76800            // expected pixels per camera 1 frame
 ) (
     input  wire        clk,
     input  wire        rst_ext_n,
@@ -52,15 +68,21 @@ module nexa_soc_min #(
     input  wire [`NEXA_APB_NUM_SLOTS-1:0]    apb_pready_i,
     input  wire [`NEXA_APB_NUM_SLOTS-1:0]    apb_pslverr_i,
     input  wire [`NEXA_APB_NUM_SLOTS*32-1:0] apb_prdata_i,
-    // DVP camera pins
-    input  wire        cam_pclk_i,
-    input  wire        cam_vsync_i,
-    input  wire        cam_href_i,
-    input  wire [7:0]  cam_data_i
+    // DVP camera 0 pins (front)
+    input  wire        cam0_pclk_i,
+    input  wire        cam0_vsync_i,
+    input  wire        cam0_href_i,
+    input  wire [7:0]  cam0_data_i,
+    // DVP camera 1 pins (down)
+    input  wire        cam1_pclk_i,
+    input  wire        cam1_vsync_i,
+    input  wire        cam1_href_i,
+    input  wire [7:0]  cam1_data_i
 );
 
     localparam ID_W      = 4;
     localparam NUM_SLOTS = `NEXA_APB_NUM_SLOTS;
+    localparam NUM_EXT   = `NEXA_AXI_NUM_EXT;      // 5: DMA, NPU, CAM0, DDR, CAM1
 
     // ---------------- reset synchroniser (async assert, sync release) ----------------
     reg [1:0] rst_sync_q;
@@ -130,8 +152,11 @@ module nexa_soc_min #(
     assign dma_rdata   = rdata_v[63:32];
 
     // ---------------- CPU ----------------
-    wire cam_irq, npu_irq;
-    wire [31:0] irq_v = {26'd0, npu_irq, cam_irq, dma_irq, 3'b000};
+    wire cam0_irq, cam1_irq, npu_irq, isp_irq;
+    wire timer_irq, plic_irq, bus_err_w;
+    wire [3:0] timer_ch_irq;
+    wire [31:0] irq_v = {22'd0, timer_irq, plic_irq, isp_irq, cam1_irq, npu_irq, cam0_irq, dma_irq, 3'b000};
+    assign bus_err_o = bus_err_w;
 
     nexa_cpu_top #(.ID_W(ID_W)) u_cpu (
         .clk(clk), .rst_n(rst_n),
@@ -149,16 +174,16 @@ module nexa_soc_min #(
         .m_rid(cpu_rid), .m_rdata(cpu_rdata), .m_rresp(cpu_rresp),
         .m_rlast(cpu_rlast), .m_rvalid(cpu_rvalid), .m_rready(cpu_rready),
 
-        .irq_i(irq_v), .eoi_o(), .trap_o(trap_o), .bus_err_o(bus_err_o)
+        .irq_i(irq_v), .eoi_o(), .trap_o(trap_o), .bus_err_o(bus_err_w)
     );
 
-    // ---------------- external AXI slave wires (index 0 DMA, 1 NPU, 2 CAM, 3 DDR) ----------------
-    wire [4*ID_W-1:0] ext_awid_w, ext_arid_w;
-    wire [4*32-1:0]   ext_awaddr_w, ext_araddr_w, ext_wdata_w;
-    wire [4*4-1:0]    ext_wstrb_w;
-    wire [4*8-1:0]    ext_arlen_w;
-    wire [3:0]        ext_awvalid_w, ext_wlast_w, ext_wvalid_w, ext_bready_w;
-    wire [3:0]        ext_arvalid_w, ext_rready_w;
+    // ---------------- external AXI slave wires (index 0 DMA, 1 NPU, 2 CAM0, 3 DDR, 4 CAM1) ----------------
+    wire [NUM_EXT*ID_W-1:0] ext_awid_w, ext_arid_w;
+    wire [NUM_EXT*32-1:0]   ext_awaddr_w, ext_araddr_w, ext_wdata_w;
+    wire [NUM_EXT*4-1:0]    ext_wstrb_w;
+    wire [NUM_EXT*8-1:0]    ext_arlen_w;
+    wire [NUM_EXT-1:0]      ext_awvalid_w, ext_wlast_w, ext_wvalid_w, ext_bready_w;
+    wire [NUM_EXT-1:0]      ext_arvalid_w, ext_rready_w;
 
     // slave 0 = DMA register window
     wire              cfg_awready, cfg_wready, cfg_bvalid, cfg_arready, cfg_rvalid, cfg_rlast;
@@ -167,21 +192,35 @@ module nexa_soc_min #(
     wire [31:0]       cfg_rdata;
 
     // responses of external slaves 1..3 (index k -> external slave k+1):
-    // NPU for k = 0, camera interface for k = 1, error slave for k = 2
+    // NPU for k = 0, camera 0 interface for k = 1, error slave for k = 2
     wire [2:0]        err_awready, err_wready, err_bvalid, err_arready, err_rvalid, err_rlast;
     wire [3*ID_W-1:0] err_bid, err_rid;
     wire [3*2-1:0]    err_bresp, err_rresp;
     wire [3*32-1:0]   err_rdata;
 
-    // camera interface responses (external slave 2)
-    wire              cam_awready, cam_wready, cam_bvalid, cam_arready, cam_rvalid, cam_rlast;
-    wire [ID_W-1:0]   cam_bid, cam_rid;
-    wire [1:0]        cam_bresp, cam_rresp;
-    wire [31:0]       cam_rdata;
-    
-    // camera pixel stream -> DMA stream input
-    wire [31:0]       cam_str_data;
-    wire              cam_str_valid, cam_str_last, cam_str_ready;
+    // camera 0 interface responses (external slave 2)
+    wire              cam0_awready, cam0_wready, cam0_bvalid, cam0_arready, cam0_rvalid, cam0_rlast;
+    wire [ID_W-1:0]   cam0_bid, cam0_rid;
+    wire [1:0]        cam0_bresp, cam0_rresp;
+    wire [31:0]       cam0_rdata;
+
+    // camera 0 pixel stream -> ISP input 0
+    wire [31:0]       cam0_str_data;
+    wire              cam0_str_valid, cam0_str_last, cam0_str_ready;
+
+    // camera 1 interface responses (external slave 4)
+    wire              cam1_awready, cam1_wready, cam1_bvalid, cam1_arready, cam1_rvalid, cam1_rlast;
+    wire [ID_W-1:0]   cam1_bid, cam1_rid;
+    wire [1:0]        cam1_bresp, cam1_rresp;
+    wire [31:0]       cam1_rdata;
+
+    // camera 1 pixel stream -> ISP input 1
+    wire [31:0]       cam1_str_data;
+    wire              cam1_str_valid, cam1_str_last, cam1_str_ready;
+
+    // ISP output stream -> DMA stream input
+    wire [31:0]       isp_str_data;
+    wire              isp_str_valid, isp_str_last, isp_str_ready;
 
     // NPU AXI master wires (bus master 2)
     wire [ID_W-1:0]   npu_awid, npu_arid;
@@ -226,35 +265,59 @@ module nexa_soc_min #(
         .c_arvalid(ext_arvalid_w[0]),  .c_arready(cfg_arready),
         .c_rid(cfg_rid), .c_rdata(cfg_rdata), .c_rresp(cfg_rresp),
         .c_rlast(cfg_rlast), .c_rvalid(cfg_rvalid), .c_rready(ext_rready_w[0]),
-        
-        .str_tdata_i(cam_str_data), .str_tvalid_i(cam_str_valid),
-        .str_tready_o(cam_str_ready), .str_tlast_i(cam_str_last),
+
+        .str_tdata_i(isp_str_data), .str_tvalid_i(isp_str_valid),
+        .str_tready_o(isp_str_ready), .str_tlast_i(isp_str_last),
 
         .irq_o(dma_irq)
     );
 
-    // ---------------- camera interface (external slave 2) ----------------
-    nexa_cam_if #(.ID_W(ID_W), .EXP_PIX_DEF(CAM_EXP_PIX)) u_cam (
+    // ---------------- camera 0 interface, front (external slave 2) ----------------
+    nexa_cam_if #(.ID_W(ID_W), .EXP_PIX_DEF(CAM0_EXP_PIX)) u_cam0 (
         .clk(clk), .rst_n(rst_n),
 
         .s_awid(ext_awid_w[2*ID_W +: ID_W]), .s_awaddr(ext_awaddr_w[2*32 +: 32]),
-        .s_awvalid(ext_awvalid_w[2]), .s_awready(cam_awready),
+        .s_awvalid(ext_awvalid_w[2]), .s_awready(cam0_awready),
         .s_wdata(ext_wdata_w[2*32 +: 32]), .s_wstrb(ext_wstrb_w[2*4 +: 4]),
-        .s_wvalid(ext_wvalid_w[2]), .s_wready(cam_wready),
-        .s_bid(cam_bid), .s_bresp(cam_bresp),
-        .s_bvalid(cam_bvalid), .s_bready(ext_bready_w[2]),
+        .s_wvalid(ext_wvalid_w[2]), .s_wready(cam0_wready),
+        .s_bid(cam0_bid), .s_bresp(cam0_bresp),
+        .s_bvalid(cam0_bvalid), .s_bready(ext_bready_w[2]),
         .s_arid(ext_arid_w[2*ID_W +: ID_W]), .s_araddr(ext_araddr_w[2*32 +: 32]),
-        .s_arvalid(ext_arvalid_w[2]), .s_arready(cam_arready),
-        .s_rid(cam_rid), .s_rdata(cam_rdata), .s_rresp(cam_rresp),
-        .s_rlast(cam_rlast), .s_rvalid(cam_rvalid), .s_rready(ext_rready_w[2]),
+        .s_arvalid(ext_arvalid_w[2]), .s_arready(cam0_arready),
+        .s_rid(cam0_rid), .s_rdata(cam0_rdata), .s_rresp(cam0_rresp),
+        .s_rlast(cam0_rlast), .s_rvalid(cam0_rvalid), .s_rready(ext_rready_w[2]),
 
-        .cam_pclk_i(cam_pclk_i), .cam_vsync_i(cam_vsync_i),
-        .cam_href_i(cam_href_i), .cam_data_i(cam_data_i),
+        .cam_pclk_i(cam0_pclk_i), .cam_vsync_i(cam0_vsync_i),
+        .cam_href_i(cam0_href_i), .cam_data_i(cam0_data_i),
 
-        .str_tdata_o(cam_str_data), .str_tvalid_o(cam_str_valid),
-        .str_tready_i(cam_str_ready), .str_tlast_o(cam_str_last),
+        .str_tdata_o(cam0_str_data), .str_tvalid_o(cam0_str_valid),
+        .str_tready_i(cam0_str_ready), .str_tlast_o(cam0_str_last),
 
-        .irq_o(cam_irq)
+        .irq_o(cam0_irq)
+    );
+
+    // ---------------- camera 1 interface, down (external slave 4) ----------------
+    nexa_cam_if #(.ID_W(ID_W), .EXP_PIX_DEF(CAM1_EXP_PIX)) u_cam1 (
+        .clk(clk), .rst_n(rst_n),
+
+        .s_awid(ext_awid_w[4*ID_W +: ID_W]), .s_awaddr(ext_awaddr_w[4*32 +: 32]),
+        .s_awvalid(ext_awvalid_w[4]), .s_awready(cam1_awready),
+        .s_wdata(ext_wdata_w[4*32 +: 32]), .s_wstrb(ext_wstrb_w[4*4 +: 4]),
+        .s_wvalid(ext_wvalid_w[4]), .s_wready(cam1_wready),
+        .s_bid(cam1_bid), .s_bresp(cam1_bresp),
+        .s_bvalid(cam1_bvalid), .s_bready(ext_bready_w[4]),
+        .s_arid(ext_arid_w[4*ID_W +: ID_W]), .s_araddr(ext_araddr_w[4*32 +: 32]),
+        .s_arvalid(ext_arvalid_w[4]), .s_arready(cam1_arready),
+        .s_rid(cam1_rid), .s_rdata(cam1_rdata), .s_rresp(cam1_rresp),
+        .s_rlast(cam1_rlast), .s_rvalid(cam1_rvalid), .s_rready(ext_rready_w[4]),
+
+        .cam_pclk_i(cam1_pclk_i), .cam_vsync_i(cam1_vsync_i),
+        .cam_href_i(cam1_href_i), .cam_data_i(cam1_data_i),
+
+        .str_tdata_o(cam1_str_data), .str_tvalid_o(cam1_str_valid),
+        .str_tready_i(cam1_str_ready), .str_tlast_o(cam1_str_last),
+
+        .irq_o(cam1_irq)
     );
 
     // ---------------- NPU (bus master 2, external slave 1) ----------------
@@ -287,7 +350,7 @@ module nexa_soc_min #(
         .irq_o(npu_irq)
     );
 
-    // ---------------- external slaves 1..3: error slave, or the camera ----------------
+    // ---------------- external slaves 1..3: NPU, camera 0, or the error slave ----------------
     genvar k;
     generate
         for (k = 0; k < 3; k = k + 1) begin : g_ext
@@ -303,18 +366,18 @@ module nexa_soc_min #(
                 assign err_rresp[k*2 +: 2]       = npuc_rresp;
                 assign err_rlast[k]              = npuc_rlast;
                 assign err_rvalid[k]             = npuc_rvalid;
-            end else if (k == 1) begin : g_cam
-                assign err_awready[k]            = cam_awready;
-                assign err_wready[k]             = cam_wready;
-                assign err_bid[k*ID_W +: ID_W]   = cam_bid;
-                assign err_bresp[k*2 +: 2]       = cam_bresp;
-                assign err_bvalid[k]             = cam_bvalid;
-                assign err_arready[k]            = cam_arready;
-                assign err_rid[k*ID_W +: ID_W]   = cam_rid;
-                assign err_rdata[k*32 +: 32]     = cam_rdata;
-                assign err_rresp[k*2 +: 2]       = cam_rresp;
-                assign err_rlast[k]              = cam_rlast;
-                assign err_rvalid[k]             = cam_rvalid;
+            end else if (k == 1) begin : g_cam0
+                assign err_awready[k]            = cam0_awready;
+                assign err_wready[k]             = cam0_wready;
+                assign err_bid[k*ID_W +: ID_W]   = cam0_bid;
+                assign err_bresp[k*2 +: 2]       = cam0_bresp;
+                assign err_bvalid[k]             = cam0_bvalid;
+                assign err_arready[k]            = cam0_arready;
+                assign err_rid[k*ID_W +: ID_W]   = cam0_rid;
+                assign err_rdata[k*32 +: 32]     = cam0_rdata;
+                assign err_rresp[k*2 +: 2]       = cam0_rresp;
+                assign err_rlast[k]              = cam0_rlast;
+                assign err_rvalid[k]             = cam0_rvalid;
             end else begin : g_err
                 nexa_axi_err_slave #(.ID_W(ID_W), .DATA_W(32)) u_err (
                     .clk(clk), .rst_n(rst_n),
@@ -351,13 +414,85 @@ module nexa_soc_min #(
     wire                 apb_penable, apb_pwrite;
     wire [3:0]           apb_pstrb;
 
+    // Internal APB slots (TIMER, PLIC, ISP) are hidden from the board, answered here
+    localparam [NUM_SLOTS-1:0]    TIMER_SEL = {{(NUM_SLOTS-1){1'b0}}, 1'b1} << `NEXA_APB_TIMER;
+    localparam [NUM_SLOTS-1:0]    PLIC_SEL  = {{(NUM_SLOTS-1){1'b0}}, 1'b1} << `NEXA_APB_PLIC;
+    localparam [NUM_SLOTS-1:0]    ISP_SEL   = {{(NUM_SLOTS-1){1'b0}}, 1'b1} << `NEXA_APB_ISP;
+    localparam [NUM_SLOTS-1:0]    INT_SEL   = TIMER_SEL | PLIC_SEL | ISP_SEL;
+
+    localparam [NUM_SLOTS*32-1:0] TIMER_DAT = {{(NUM_SLOTS*32-32){1'b0}}, 32'hFFFF_FFFF} << (`NEXA_APB_TIMER*32);
+    localparam [NUM_SLOTS*32-1:0] PLIC_DAT  = {{(NUM_SLOTS*32-32){1'b0}}, 32'hFFFF_FFFF} << (`NEXA_APB_PLIC*32);
+    localparam [NUM_SLOTS*32-1:0] ISP_DAT   = {{(NUM_SLOTS*32-32){1'b0}}, 32'hFFFF_FFFF} << (`NEXA_APB_ISP*32);
+    localparam [NUM_SLOTS*32-1:0] INT_DAT   = TIMER_DAT | PLIC_DAT | ISP_DAT;
+
     assign rst_n_o       = rst_n;
     assign apb_paddr_o   = apb_paddr;
-    assign apb_psel_o    = apb_psel;
+    assign apb_psel_o    = apb_psel & ~INT_SEL;
     assign apb_penable_o = apb_penable;
     assign apb_pwrite_o  = apb_pwrite;
     assign apb_pwdata_o  = apb_pwdata;
     assign apb_pstrb_o   = apb_pstrb;
+
+    // ---------------- Timer (APB slot NEXA_APB_TIMER): 4 x 32-bit ----------------
+    wire [31:0] timer_prdata;
+    wire        timer_pready, timer_pslverr;
+
+    nexa_apb_timer #(.NUM_CH(4), .WIDTH(32), .PSC_W(32)) u_timer (
+        .clk(clk), .rst_n(rst_n),
+        .psel(apb_psel[`NEXA_APB_TIMER]), .penable(apb_penable), .pwrite(apb_pwrite),
+        .paddr(apb_paddr[11:0]), .pwdata(apb_pwdata), .pstrb(apb_pstrb),
+        .prdata(timer_prdata), .pready(timer_pready), .pslverr(timer_pslverr),
+        .irq_o(timer_irq), .ch_irq_o(timer_ch_irq), .tc_o()
+    );
+
+    // ---------------- PLIC (APB slot NEXA_APB_PLIC): 16 sources, 1 target --------
+    wire [31:0] plic_prdata;
+    wire        plic_pready, plic_pslverr;
+    wire [15:0] plic_srcs = {6'd0, bus_err_w, isp_irq, cam1_irq, npu_irq, cam0_irq, dma_irq, timer_ch_irq};
+
+    nexa_apb_plic #(.NUM_SRC(16), .NUM_TGT(1), .PRIO_W(3), .SYNC_STAGES(0)) u_plic (
+        .clk(clk), .rst_n(rst_n),
+        .psel(apb_psel[`NEXA_APB_PLIC]), .penable(apb_penable), .pwrite(apb_pwrite),
+        .paddr(apb_paddr[11:0]), .pwdata(apb_pwdata), .pstrb(apb_pstrb),
+        .prdata(plic_prdata), .pready(plic_pready), .pslverr(plic_pslverr),
+        .irq_src_i(plic_srcs), .eip_o(plic_irq)
+    );
+
+    // ---------------- ISP (APB slot NEXA_APB_ISP): grey, crop, box downscale ----------------
+    wire [31:0]       isp_prdata;
+    wire              isp_pready, isp_pslverr;
+
+    nexa_isp_top #(.LB_AW(7), .FIFO_AW(3)) u_isp (
+        .clk(clk), .rst_n(rst_n),
+
+        .psel(apb_psel[`NEXA_APB_ISP]), .penable(apb_penable), .pwrite(apb_pwrite),
+        .paddr(apb_paddr[11:0]), .pwdata(apb_pwdata), .pstrb(apb_pstrb),
+        .prdata(isp_prdata), .pready(isp_pready), .pslverr(isp_pslverr),
+
+        .s0_tdata(cam0_str_data), .s0_tvalid(cam0_str_valid),
+        .s0_tready(cam0_str_ready), .s0_tlast(cam0_str_last),
+        .s1_tdata(cam1_str_data), .s1_tvalid(cam1_str_valid),
+        .s1_tready(cam1_str_ready), .s1_tlast(cam1_str_last),
+
+        .m_tdata(isp_str_data), .m_tvalid(isp_str_valid),
+        .m_tready(isp_str_ready), .m_tlast(isp_str_last),
+
+        .irq_o(isp_irq)
+    );
+
+    // responses seen by the bus: the board answers every slot except internal ones
+    wire [NUM_SLOTS-1:0]    bus_pready  = (apb_pready_i  & ~INT_SEL)
+                                        | ({NUM_SLOTS{timer_pready}} & TIMER_SEL)
+                                        | ({NUM_SLOTS{plic_pready}}  & PLIC_SEL)
+                                        | ({NUM_SLOTS{isp_pready}}   & ISP_SEL);
+    wire [NUM_SLOTS-1:0]    bus_pslverr = (apb_pslverr_i & ~INT_SEL)
+                                        | ({NUM_SLOTS{timer_pslverr}} & TIMER_SEL)
+                                        | ({NUM_SLOTS{plic_pslverr}}  & PLIC_SEL)
+                                        | ({NUM_SLOTS{isp_pslverr}}   & ISP_SEL);
+    wire [NUM_SLOTS*32-1:0] bus_prdata  = (apb_prdata_i  & ~INT_DAT)
+                                        | ({{(NUM_SLOTS*32-32){1'b0}}, timer_prdata} << (`NEXA_APB_TIMER*32))
+                                        | ({{(NUM_SLOTS*32-32){1'b0}}, plic_prdata}  << (`NEXA_APB_PLIC*32))
+                                        | ({{(NUM_SLOTS*32-32){1'b0}}, isp_prdata}   << (`NEXA_APB_ISP*32));
 
     // ---------------- bus subsystem ----------------
     nexa_bus_top #(.ROM_INIT_FILE(ROM_INIT_FILE)) u_bus (
@@ -398,25 +533,25 @@ module nexa_soc_min #(
         .s_rvalid (rvalid_v),
         .s_rready ({npu_rready, dma_rready, cpu_rready}),
 
-        // external AXI slaves: 0 = DMA cfg, 1 = NPU cfg, 2 = camera, 3 = error
+        // external AXI slaves: 0 = DMA cfg, 1 = NPU cfg, 2 = camera 0, 3 = error, 4 = camera 1
         .ext_awid(ext_awid_w), .ext_awaddr(ext_awaddr_w), .ext_awlen(), .ext_awsize(), .ext_awburst(),
-        .ext_awvalid(ext_awvalid_w), .ext_awready({err_awready, cfg_awready}),
+        .ext_awvalid(ext_awvalid_w), .ext_awready({cam1_awready, err_awready, cfg_awready}),
         .ext_wdata(ext_wdata_w), .ext_wstrb(ext_wstrb_w), .ext_wlast(ext_wlast_w),
-        .ext_wvalid(ext_wvalid_w), .ext_wready({err_wready, cfg_wready}),
-        .ext_bid({err_bid, cfg_bid}), .ext_bresp({err_bresp, cfg_bresp}),
-        .ext_bvalid({err_bvalid, cfg_bvalid}), .ext_bready(ext_bready_w),
+        .ext_wvalid(ext_wvalid_w), .ext_wready({cam1_wready, err_wready, cfg_wready}),
+        .ext_bid({cam1_bid, err_bid, cfg_bid}), .ext_bresp({cam1_bresp, err_bresp, cfg_bresp}),
+        .ext_bvalid({cam1_bvalid, err_bvalid, cfg_bvalid}), .ext_bready(ext_bready_w),
         .ext_arid(ext_arid_w), .ext_araddr(ext_araddr_w), .ext_arlen(ext_arlen_w), .ext_arsize(), .ext_arburst(),
-        .ext_arvalid(ext_arvalid_w), .ext_arready({err_arready, cfg_arready}),
-        .ext_rid({err_rid, cfg_rid}), .ext_rdata({err_rdata, cfg_rdata}),
-        .ext_rresp({err_rresp, cfg_rresp}), .ext_rlast({err_rlast, cfg_rlast}),
-        .ext_rvalid({err_rvalid, cfg_rvalid}), .ext_rready(ext_rready_w),
+        .ext_arvalid(ext_arvalid_w), .ext_arready({cam1_arready, err_arready, cfg_arready}),
+        .ext_rid({cam1_rid, err_rid, cfg_rid}), .ext_rdata({cam1_rdata, err_rdata, cfg_rdata}),
+        .ext_rresp({cam1_rresp, err_rresp, cfg_rresp}), .ext_rlast({cam1_rlast, err_rlast, cfg_rlast}),
+        .ext_rvalid({cam1_rvalid, err_rvalid, cfg_rvalid}), .ext_rready(ext_rready_w),
 
         // external APB slots
         .apb_paddr(apb_paddr), .apb_psel(apb_psel), .apb_penable(apb_penable),
         .apb_pwrite(apb_pwrite), .apb_pwdata(apb_pwdata), .apb_pstrb(apb_pstrb),
-        .apb_pready_i (apb_pready_i),
-        .apb_pslverr_i(apb_pslverr_i),
-        .apb_prdata_i (apb_prdata_i),
+        .apb_pready_i (bus_pready),
+        .apb_pslverr_i(bus_pslverr),
+        .apb_prdata_i (bus_prdata),
 
         .boot_mode_i(boot_mode_i)
     );

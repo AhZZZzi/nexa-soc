@@ -653,7 +653,7 @@ module tb_nexa_axi_xbar;
                           !((a2 & a1) == a0),            "table: two windows overlap", s, a0);
             end
         end
-        if (CHECK_GOLDEN && NUM_S == 7 && NUM_M == 3) begin
+        if (CHECK_GOLDEN && NUM_S >= 7 && NUM_M == 3) begin
             check(decode(0, 32'h0000_0000) == 0, "golden: CPU 0x00000000 -> ROM");
             check(decode(0, 32'h1000_0000) == 1, "golden: CPU 0x10000000 -> SRAM");
             check(decode(0, 32'h2000_0000) == 2, "golden: CPU 0x20000000 -> DMA cfg");
@@ -672,6 +672,11 @@ module tb_nexa_axi_xbar;
             check(decode(2, 32'h8000_0000) == 6, "golden: NPU reaches DDR");
             check(decode(2, 32'h2001_0000) == -1, "golden: NPU blocked from NPU cfg");
             check(decode(2, 32'h4000_0000) == -1, "golden: NPU blocked from APB");
+            if (NUM_S == 8) begin
+                check(decode(0, 32'h2003_0000) == 7,  "golden: CPU 0x20030000 -> CAM1 cfg");
+                check(decode(1, 32'h2003_0000) == -1, "golden: DMA blocked from CAM1 cfg");
+                check(decode(2, 32'h2003_0000) == -1, "golden: NPU blocked from CAM1 cfg");
+            end
         end
 
         //----------------------------------------------------------------------
