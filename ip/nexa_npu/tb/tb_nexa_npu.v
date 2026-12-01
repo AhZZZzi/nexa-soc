@@ -7,7 +7,8 @@
 //                connected to a real nexa_axi_sram through random-stall gates;
 //                the registers are driven by AXI4 single-beat tasks.
 //  Clock/Reset : 100 MHz clock, active-low reset
-//  Version     : 1.0
+//                P1-P3 fused 2x2 max-pool, K1-K2 1x1 kernel, KP1-KP2 both.
+//  Version     : 1.1
 //  Notes       : The testbench builds random input / weights / biases, packs
 //                them in the NPU memory layouts, runs the layer and compares
 //                EVERY output byte with a reference convolution computed here,
@@ -285,6 +286,11 @@ module tb_nexa_npu;
         begin r = $random(rseed); if (r < 0) r = -r; rnd_range = r % n; end
     endfunction
 
+    // layer options (0 = plain 3x3 convolution, as in the older tests)
+    integer lk1   = 0;                              // 1: 1x1 kernel
+    integer lpool = 0;                              // 1: fused 2x2 max-pool
+    reg signed [7:0] conv_out [0:49151];            // result before pooling
+
     // build random data, pack it in memory, compute the expected output
     integer lw, lh, lcin, lcout, lshift, lrelu;
     integer taps, ow, oh, og_n;
@@ -294,9 +300,11 @@ module tb_nexa_npu;
         input integer wmag;                         // weight / input magnitude limit
         integer y, x, c, co, t, g, l, ky, kx, ci, acc, idx, m;
         reg signed [7:0] av, wv;
+        integer ksz, cw, ch, py, px, best, v;
         begin
             lw = w; lh = h; lcin = cin; lcout = cout; lshift = shift; lrelu = relu;
-            taps = 9 * cin; ow = w - 2; oh = h - 2; og_n = cout / LANES;
+            ksz = lk1 ? 1 : 3;
+            taps = ksz * ksz * cin; ow = w - ksz + 1; oh = h - ksz + 1; og_n = cout / LANES;
             m = (wmag > 0) ? wmag : 128;
 
             // input NHWC
@@ -327,13 +335,31 @@ module tb_nexa_npu;
                 for (x = 0; x < ow; x = x + 1)
                     for (co = 0; co < cout; co = co + 1) begin
                         acc = bref[co];
-                        for (ky = 0; ky < 3; ky = ky + 1)
-                            for (kx = 0; kx < 3; kx = kx + 1)
+                        for (ky = 0; ky < ksz; ky = ky + 1)
+                            for (kx = 0; kx < ksz; kx = kx + 1)
                                 for (ci = 0; ci < cin; ci = ci + 1)
                                     acc = acc + in_img[((y + ky) * w + (x + kx)) * cin + ci]
-                                              * wref[co * taps + (ky * 3 + kx) * cin + ci];
-                        exp_out[(y * ow + x) * cout + co] = quant(acc, shift, relu);
+                                              * wref[co * taps + (ky * ksz + kx) * cin + ci];
+                        conv_out[(y * ow + x) * cout + co] = quant(acc, shift, relu);
                     end
+            // optional 2x2 max-pool (odd last row / column is dropped)
+            if (lpool) begin
+                cw = ow; ch = oh; ow = cw / 2; oh = ch / 2;
+                for (y = 0; y < oh; y = y + 1)
+                    for (x = 0; x < ow; x = x + 1)
+                        for (co = 0; co < cout; co = co + 1) begin
+                            best = -128;
+                            for (py = 0; py < 2; py = py + 1)
+                                for (px = 0; px < 2; px = px + 1) begin
+                                    v = conv_out[((2*y + py) * cw + (2*x + px)) * cout + co];
+                                    if (v > best) best = v;
+                                end
+                            exp_out[(y * ow + x) * cout + co] = best;
+                        end
+            end else begin
+                for (idx = 0; idx < ow * oh * cout; idx = idx + 1)
+                    exp_out[idx] = conv_out[idx];
+            end
         end
     endtask
 
@@ -345,7 +371,7 @@ module tb_nexa_npu;
             cfg_wr(R_BIAS, BIAS_BASE);
             cfg_wr(R_OUT,  outb);
             cfg_wr(R_DIM,  {lcout[7:0], lcin[7:0], lh[7:0], lw[7:0]});
-            cfg_wr(R_QUANT, {23'd0, lrelu[0], 3'd0, lshift[4:0]});
+            cfg_wr(R_QUANT, {21'd0, lk1[0], lpool[0], lrelu[0], 3'd0, lshift[4:0]});
         end
     endtask
 
@@ -391,7 +417,8 @@ module tb_nexa_npu;
             compare_output(OUT_BASE, tag);
             cfg_rd(R_CYC);
             cyc_l = rd_data;
-            ideal = (w - 2) * (h - 2) * 9 * cin * (cout / LANES);
+            ideal = lk1 ? w * h * cin * (cout / LANES)
+                        : (w - 2) * (h - 2) * 9 * cin * (cout / LANES);
             checks = checks + 1;
             if (cyc_l < ideal) begin errors = errors + 1; $display("FAIL %0s: %0d cycles < ideal %0d", tag, cyc_l, ideal); end
             $display("     %0s: %0dx%0d cin=%0d cout=%0d -> %0d cycles (ideal %0d, %0d%% of peak)",
@@ -469,6 +496,22 @@ module tb_nexa_npu;
 
         $display("T3 big image");
         run_layer(BIG, BIG, 1, LANES,  10, 1, 0, "L6 big image");
+
+        // ---- max-pool and 1x1 kernel ----------------------------------------------
+        $display("T3b max-pool and 1x1 kernel");
+        lpool = 1; lk1 = 0;
+        run_layer(10, 10, 1, LANES,     8, 1, 0, "P1 pool even");
+        run_layer(9,  11, 2, 2*LANES,   8, 0, 0, "P2 pool odd, signed");
+        run_layer(64, 12, 1, LANES,     8, 0, 0, "P3 pool wide");
+        lpool = 0; lk1 = 1;
+        run_layer(6,  5,  4, 2*LANES,   7, 0, 0, "K1 1x1");
+        run_layer(12, 8,  1, LANES,     5, 1, 0, "K2 1x1, one tap");
+        lpool = 1; lk1 = 1;
+        run_layer(8,  8,  1, LANES,     6, 0, 0, "KP1 1x1 + pool");
+        stall_pct = 70;
+        run_layer(11, 9,  1, 2*LANES,   6, 0, 0, "KP2 1x1 + pool, stalled");
+        stall_pct = 0;
+        lpool = 0; lk1 = 0;
 
         // ---- config lock + interrupt ---------------------------------------------
         $display("T4 config lock and interrupt");
