@@ -67,7 +67,7 @@ module nexa_apb_timer #(
     //--------------------------------------------------------------------------
     // APB front-end (zero wait-state, registered PRDATA/PSLVERR)
     //--------------------------------------------------------------------------
-    wire        reg_wr, reg_rd, reg_pwrite;
+    wire        reg_wr, reg_pwrite;
     wire [11:0] reg_addr;
     wire [31:0] reg_wdata;
     wire [3:0]  reg_wstrb;
@@ -79,7 +79,9 @@ module nexa_apb_timer #(
         .psel(psel), .penable(penable), .pwrite(pwrite),
         .paddr(paddr), .pwdata(pwdata), .pstrb(pstrb),
         .prdata(prdata), .pready(pready), .pslverr(pslverr),
-        .reg_wr(reg_wr), .reg_rd(reg_rd), .reg_pwrite(reg_pwrite),
+        /* verilator lint_off PINCONNECTEMPTY */
+        .reg_wr(reg_wr), .reg_rd(), .reg_pwrite(reg_pwrite),
+        /* verilator lint_on PINCONNECTEMPTY */
         .reg_addr(reg_addr), .reg_wdata(reg_wdata), .reg_wstrb(reg_wstrb),
         .reg_rdata(reg_rdata), .reg_err(reg_err)
     );
@@ -87,18 +89,11 @@ module nexa_apb_timer #(
     //--------------------------------------------------------------------------
     // Write strobe helpers
     //--------------------------------------------------------------------------
+    /* verilator lint_off UNUSEDSIGNAL */
     wire [31:0] strb_mask = {{8{reg_wstrb[3]}}, {8{reg_wstrb[2]}},
                              {8{reg_wstrb[1]}}, {8{reg_wstrb[0]}}};
     wire [31:0] wd_m      = reg_wdata & strb_mask;
-
-    function [31:0] byte_merge;
-        input [31:0] old_val;
-        input [31:0] new_masked;
-        input [31:0] mask;
-        begin
-            byte_merge = (old_val & ~mask) | new_masked;
-        end
-    endfunction
+    /* verilator lint_on UNUSEDSIGNAL */
 
     //--------------------------------------------------------------------------
     // Address decode (word-aligned)
@@ -120,7 +115,7 @@ module nexa_apb_timer #(
     wire        is_cap2    = addr_aligned && (widx == 10'h3C2); // 0xF08
     wire        is_global  = is_irq_agg | is_cap | is_cap2;
 
-    localparam [4:0] NUM_CH_5 = NUM_CH;
+    localparam [4:0] NUM_CH_5 = NUM_CH[4:0];
     wire        ch_valid   = addr_aligned && (reg_addr[11:9] == 3'b000) &&
                              ({1'b0, ch_sel} < NUM_CH_5);
 
@@ -164,11 +159,11 @@ module nexa_apb_timer #(
                 assign cnt_ext_v[g*32 +: 32] = {{(32-WIDTH){1'b0}}, cnt_w[g*WIDTH +: WIDTH]};
             end
 
-            wire [31:0] ctrl_n = byte_merge({29'd0, ctrl_q[g*3 +: 3]}, wd_m, strb_mask);
-            wire [31:0] psc_n  = byte_merge(psc_ext_v[g*32 +: 32], wd_m, strb_mask);
-            wire [31:0] cmp_n  = byte_merge(cmp_ext_v[g*32 +: 32], wd_m, strb_mask);
-            wire [31:0] rld_n  = byte_merge(rld_ext_v[g*32 +: 32], wd_m, strb_mask);
-            wire [31:0] cnt_n  = byte_merge(cnt_ext_v[g*32 +: 32], wd_m, strb_mask);
+            wire [2:0]       ctrl_n = reg_wstrb[0] ? reg_wdata[2:0] : ctrl_q[g*3 +: 3];
+            wire [PSC_W-1:0] psc_n  = (psc_q[g*PSC_W +: PSC_W] & ~strb_mask[PSC_W-1:0]) | wd_m[PSC_W-1:0];
+            wire [WIDTH-1:0] cmp_n  = (cmp_q[g*WIDTH +: WIDTH] & ~strb_mask[WIDTH-1:0]) | wd_m[WIDTH-1:0];
+            wire [WIDTH-1:0] rld_n  = (rld_q[g*WIDTH +: WIDTH] & ~strb_mask[WIDTH-1:0]) | wd_m[WIDTH-1:0];
+            wire [WIDTH-1:0] cnt_n  = (cnt_w[g*WIDTH +: WIDTH] & ~strb_mask[WIDTH-1:0]) | wd_m[WIDTH-1:0];
 
             wire        wr_this = reg_wr && ch_valid && (ch_sel == g[3:0]);
             wire        load_p  = wr_this && (reg_sel == R_COUNTER);
@@ -183,7 +178,7 @@ module nexa_apb_timer #(
                 .compare_i  (cmp_q[g*WIDTH +: WIDTH]),
                 .reload_i   (rld_q[g*WIDTH +: WIDTH]),
                 .load_i     (load_p),
-                .load_val_i (cnt_n[WIDTH-1:0]),
+                .load_val_i (cnt_n),
                 .counter_o  (cnt_w[g*WIDTH +: WIDTH]),
                 .tc_o       (tc_w[g])
             );
@@ -201,10 +196,10 @@ module nexa_apb_timer #(
 
                     if (wr_this) begin
                         case (reg_sel)
-                            R_CTRL:      ctrl_q[g*3 +: 3]        <= ctrl_n[2:0];
-                            R_PRESCALER: psc_q[g*PSC_W +: PSC_W] <= psc_n[PSC_W-1:0];
-                            R_COMPARE:   cmp_q[g*WIDTH +: WIDTH] <= cmp_n[WIDTH-1:0];
-                            R_RELOAD:    rld_q[g*WIDTH +: WIDTH] <= rld_n[WIDTH-1:0];
+                            R_CTRL:      ctrl_q[g*3 +: 3]        <= ctrl_n;
+                            R_PRESCALER: psc_q[g*PSC_W +: PSC_W] <= psc_n;
+                            R_COMPARE:   cmp_q[g*WIDTH +: WIDTH] <= cmp_n;
+                            R_RELOAD:    rld_q[g*WIDTH +: WIDTH] <= rld_n;
                             default:     ;
                         endcase
                     end
@@ -243,9 +238,9 @@ module nexa_apb_timer #(
     //--------------------------------------------------------------------------
     // Read mux (combinational in reg_addr / reg_pwrite only for u_regif)
     //--------------------------------------------------------------------------
-    localparam [7:0] CAP_NCH  = NUM_CH;
-    localparam [7:0] CAP_WID  = WIDTH;
-    localparam [7:0] CAP_PSCW = PSC_W;
+    localparam [7:0] CAP_NCH  = NUM_CH[7:0];
+    localparam [7:0] CAP_WID  = WIDTH[7:0];
+    localparam [7:0] CAP_PSCW = PSC_W[7:0];
 
     wire [31:0] irq_agg_ext;
     generate

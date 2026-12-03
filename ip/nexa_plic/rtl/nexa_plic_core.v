@@ -71,9 +71,11 @@ module nexa_plic_core #(
         for (gt = 0; gt < NUM_TGT; gt = gt + 1) begin : g_tgt
             wire [PRIO_W-1:0] tgt_thresh = thresh_i[gt*PRIO_W +: PRIO_W];
 
+            /* verilator lint_off UNUSEDSIGNAL */
             wire [(LEVELS+1)*NODES_STRIDE-1:0]        t_val;
             wire [(LEVELS+1)*NODES_STRIDE*PRIO_W-1:0] t_prio;
             wire [(LEVELS+1)*NODES_STRIDE*8-1:0]      t_id;
+            /* verilator lint_on UNUSEDSIGNAL */
 
             // Level 0: leaves (sources 0..NUM_SRC-1 -> IDs 1..NUM_SRC)
             for (k = 0; k < TREE_N; k = k + 1) begin : g_leaf

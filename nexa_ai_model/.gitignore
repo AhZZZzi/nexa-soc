@@ -1,0 +1,12 @@
+#------------------------------------------------------------------------------
+#  NEXA-SoC | UAV AI System-on-Chip
+#------------------------------------------------------------------------------
+#  File        : .gitignore
+#  Module      : -
+#  Description : Files that are not committed.
+#  Version     : 1.1
+#  Notes       : - Generated files only.
+#------------------------------------------------------------------------------
+.venv/
+marker/output/
+__pycache__/

@@ -72,7 +72,7 @@ module nexa_seq_div #(
         end else if (busy_q) begin
             num_q <= num_q << 1;
             quo_q <= {quo_q[N_W-2:0], ge};
-            rem_q <= ge ? (trial - {1'b0, den_q}) : trial[D_W-1:0];
+            rem_q <= ge ? (trial[D_W-1:0] - den_q) : trial[D_W-1:0];
         end
     end
 

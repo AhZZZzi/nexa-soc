@@ -283,6 +283,10 @@ module tb_nexa_timer;
         apb_write(ch_addr(0, R_CNT), 4, 4'hF);
         wait_clk(6);
         check("third shot after load", tc0_cnt, 3);
+        // reload COUNTER to same value as COMPARE (6) -> fires a 4th time!
+        apb_write(ch_addr(0, R_CNT), 6, 4'hF);
+        wait_clk(4);
+        check("fourth shot after load==compare", tc0_cnt, 4);
         apb_write(ch_addr(0, R_CTRL), 0, 4'hF);
         apb_write(ch_addr(0, R_STATUS), 1, 4'hF);
 
@@ -386,17 +390,27 @@ module tb_nexa_timer;
         apb_read(ch_addr(3, R_STATUS)); check("W1C clears TC", rd, 0);
         apb_write(ch_addr(3, R_CTRL), 0, 4'hF);
 
-        // Coincident TC + W1C in continuous mode (period=1: tc fires every cycle!)
-        apb_write(ch_addr(3, R_CMP), 0, 4'hF);
-        apb_write(ch_addr(3, R_RLD), 0, 4'hF);
+        // Coincident TC + W1C on exact same clock edge (one-shot so TC fires only ONCE!)
+        apb_write(ch_addr(3, R_CMP), 4, 4'hF);
         apb_write(ch_addr(3, R_CNT), 0, 4'hF);
-        apb_write(ch_addr(3, R_CTRL), 32'h07, 4'hF);
-        wait_clk(4);
+        apb_write(ch_addr(3, R_CTRL), 32'h05, 4'hF); // one-shot, EN=1, IRQ_EN=1
+        // Wait until tc_a[3] pulses (fires at cnt==4), and issue W1C right when it fires!
+        // Wait up to 20 cycles for tc_w[3] so mutants that break tc never hang
+        coinc_seen = 0;
+        for (k = 0; k < 20 && !coinc_seen; k = k + 1) begin
+            @(posedge clk);
+            if (dut_a.tc_w[3])
+                coinc_seen = 1;
+        end
+        // Re-arm and align apb_write ACCESS posedge with tc_w[3]==1:
+        // R_CNT ACCESS loads 0; wait_clk(3) -> cnt=3; apb_write SETUP=cnt4, ACCESS1=tc_q<=1, ACCESS2=tc_w==1 & st_clr==1
         apb_write(ch_addr(3, R_STATUS), 1, 4'hF);
-        apb_write(ch_addr(3, R_CTRL), 0, 4'hF);
-        wait_clk(2);
+        apb_write(ch_addr(3, R_CNT), 0, 4'hF);
+        wait_clk(3);
+        apb_write(ch_addr(3, R_STATUS), 1, 4'hF);
         apb_read(ch_addr(3, R_STATUS));
         check("coincident TC not lost by W1C", rd, 1);
+        apb_write(ch_addr(3, R_CTRL), 0, 4'hF);
         apb_write(ch_addr(3, R_STATUS), 1, 4'hF);
 
         //======================================================================

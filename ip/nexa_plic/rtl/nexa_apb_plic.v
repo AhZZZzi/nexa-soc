@@ -105,9 +105,11 @@ module nexa_apb_plic #(
     //--------------------------------------------------------------------------
     // Write strobe helpers
     //--------------------------------------------------------------------------
+    /* verilator lint_off UNUSEDSIGNAL */
     wire [31:0] strb_mask = {{8{reg_wstrb[3]}}, {8{reg_wstrb[2]}},
                              {8{reg_wstrb[1]}}, {8{reg_wstrb[0]}}};
     wire [31:0] wd_m      = reg_wdata & strb_mask;
+    /* verilator lint_on UNUSEDSIGNAL */
 
     function [31:0] byte_merge;
         input [31:0] old_val;
@@ -121,8 +123,8 @@ module nexa_apb_plic #(
     //--------------------------------------------------------------------------
     // Address decode (word-aligned)
     //--------------------------------------------------------------------------
-    localparam [6:0] NUM_SRC_7 = NUM_SRC;
-    localparam [2:0] NUM_TGT_3 = NUM_TGT;
+    localparam [6:0] NUM_SRC_7 = NUM_SRC[6:0];
+    localparam [2:0] NUM_TGT_3 = NUM_TGT[2:0];
     localparam       HAS_HI_W  = (NUM_SRC >= 32);
 
     wire        addr_aligned = (reg_addr[1:0] == 2'b00);
@@ -159,14 +161,13 @@ module nexa_apb_plic #(
     generate
         for (gs = 0; gs < NUM_SRC; gs = gs + 1) begin : g_prio
             localparam [5:0] SRC_ID_6 = gs + 1;
-            wire [31:0] prio_ext = {{(32-PRIO_W){1'b0}}, prio_q[gs*PRIO_W +: PRIO_W]};
-            wire [31:0] prio_n   = byte_merge(prio_ext, wd_m, strb_mask);
+            wire [PRIO_W-1:0] prio_n = reg_wstrb[0] ? reg_wdata[PRIO_W-1:0] : prio_q[gs*PRIO_W +: PRIO_W];
 
             always @(posedge clk or negedge rst_n) begin
                 if (!rst_n)
                     prio_q[gs*PRIO_W +: PRIO_W] <= {PRIO_W{1'b0}};
                 else if (reg_wr && prio_is_rw && (prio_id == SRC_ID_6))
-                    prio_q[gs*PRIO_W +: PRIO_W] <= prio_n[PRIO_W-1:0];
+                    prio_q[gs*PRIO_W +: PRIO_W] <= prio_n;
             end
         end
     endgenerate
@@ -258,14 +259,13 @@ module nexa_apb_plic #(
 
     generate
         for (gt = 0; gt < NUM_TGT; gt = gt + 1) begin : g_thresh
-            wire [31:0] th_ext = {{(32-PRIO_W){1'b0}}, thresh_q[gt*PRIO_W +: PRIO_W]};
-            wire [31:0] th_n   = byte_merge(th_ext, wd_m, strb_mask);
+            wire [PRIO_W-1:0] th_n = reg_wstrb[0] ? reg_wdata[PRIO_W-1:0] : thresh_q[gt*PRIO_W +: PRIO_W];
 
             always @(posedge clk or negedge rst_n) begin
                 if (!rst_n)
                     thresh_q[gt*PRIO_W +: PRIO_W] <= {PRIO_W{1'b0}};
                 else if (reg_wr && is_thresh && (tgt_idx == gt[1:0]))
-                    thresh_q[gt*PRIO_W +: PRIO_W] <= th_n[PRIO_W-1:0];
+                    thresh_q[gt*PRIO_W +: PRIO_W] <= th_n;
             end
         end
     endgenerate
@@ -342,9 +342,9 @@ module nexa_apb_plic #(
     //--------------------------------------------------------------------------
     // Read mux (combinational in reg_addr / reg_pwrite only for u_regif)
     //--------------------------------------------------------------------------
-    localparam [7:0] CAP_NSRC = NUM_SRC;
-    localparam [3:0] CAP_NTGT = NUM_TGT;
-    localparam [3:0] CAP_PW   = PRIO_W;
+    localparam [7:0] CAP_NSRC = NUM_SRC[7:0];
+    localparam [3:0] CAP_NTGT = NUM_TGT[3:0];
+    localparam [3:0] CAP_PW   = PRIO_W[3:0];
 
     reg [31:0] prio_rdata;
     reg [31:0] ie_rdata;
@@ -354,7 +354,7 @@ module nexa_apb_plic #(
     always @* begin
         prio_rdata = 32'd0;
         for (si = 0; si < NUM_SRC; si = si + 1)
-            if (prio_id == (si + 1))
+            if ({26'd0, prio_id} == (si + 1))
                 prio_rdata = {{(32-PRIO_W){1'b0}}, prio_q[si*PRIO_W +: PRIO_W]};
 
         ie_rdata = 32'd0;

@@ -1,0 +1,14 @@
+{
+    "DESIGN_NAME": "nexa_failsafe_macro",
+    "VERILOG_FILES": [
+        "dir::nexa_failsafe_macro.v",
+        "dir::../rtl/*.v",
+        "dir::../../nexa_bus/nexa_apb/rtl/nexa_apb_regif.v",
+        "dir::../../nexa_common/rtl/nexa_cdc_sync.v"
+    ],
+    "CLOCK_PORT": "clk",
+    "CLOCK_PERIOD": 20,
+    "DESIGN_IS_CORE": false,
+    "FP_SIZING": "relative",
+    "FP_CORE_UTIL": 40
+}

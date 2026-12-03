@@ -41,7 +41,7 @@ module de10_top (
     output wire [6:0]  HEX5
 );
 
-    localparam FW_HEX   = "../../../soc/fw/build/test_npu.hex";
+    localparam FW_HEX   = "../../../soc/fw/build/test_isp.hex";
     localparam GEN_W    = 16;
     localparam GEN_H    = 12;
     localparam GEN_PIX  = GEN_W * GEN_H;
@@ -119,6 +119,7 @@ module de10_top (
         .clk        (CLOCK_50),
         .rst_ext_n  (KEY[0]),
         .boot_mode_i(SW[1:0]),
+        .ext_irq_i  (6'd0),
         .trap_o     (trap),
         .bus_err_o  (bus_err),
         .rst_n_o    (soc_rst_n),

@@ -1,0 +1,29 @@
+{
+  "DESIGN_NAME": "nexa_apb_plic",
+  "VERILOG_FILES": [
+    "dir::../../nexa_common/rtl/nexa_cdc_sync.v",
+    "dir::../../nexa_bus/nexa_apb/rtl/nexa_apb_regif.v",
+    "dir::../rtl/nexa_plic_gateway.v",
+    "dir::../rtl/nexa_plic_core.v",
+    "dir::../rtl/nexa_apb_plic.v"
+  ],
+  "VERILOG_INCLUDE_DIRS": [
+    "dir::../../nexa_common/rtl"
+  ],
+  "CLOCK_PORT": "clk",
+  "CLOCK_PERIOD": 10.0,
+  "PNR_SDC_FILE": "dir::../constraints/nexa_plic.sdc",
+  "SIGNOFF_SDC_FILE": "dir::../constraints/nexa_plic.sdc",
+  "FP_PIN_ORDER_CFG": "dir::pin_order.cfg",
+  "FP_SIZING": "relative",
+  "FP_CORE_UTIL": 45,
+  "FP_ASPECT_RATIO": 1,
+  "PL_TARGET_DENSITY_PCT": 55,
+  "SYNTH_STRATEGY": "DELAY 1",
+  "SYNTH_AUTONAME": true,
+  "RUN_HEURISTIC_DIODE_INSERTION": true,
+  "GRT_ANTENNA_ITERS": 5,
+  "MAGIC_DEF_LABELS": true,
+  "VDD_NETS": ["VPWR"],
+  "GND_NETS": ["VGND"]
+}

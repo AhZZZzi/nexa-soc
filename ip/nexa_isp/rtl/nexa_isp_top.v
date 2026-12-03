@@ -94,8 +94,8 @@ module nexa_isp_top #(
     localparam FIFO_DEPTH = 1 << FIFO_AW;
     localparam [7:0] INFO_AW = LB_AW;
 
-    localparam [11:0] A_CTRL = 12'd0, A_STATUS = 12'd1, A_INDIM = 12'd2, A_CROP = 12'd3,
-                      A_OUTDIM = 12'd4, A_SCALE = 12'd5, A_FRAMES = 12'd6, A_INFO = 12'd7;
+    localparam [9:0] A_CTRL = 10'd0, A_STATUS = 10'd1, A_INDIM = 10'd2, A_CROP = 10'd3,
+                     A_OUTDIM = 10'd4, A_SCALE = 10'd5, A_FRAMES = 10'd6, A_INFO = 10'd7;
 
     localparam [2:0] M_OFF = 3'd0, M_IDLE = 3'd1, M_FRAME = 3'd2, M_END = 3'd3,
                      M_FLUSH = 3'd4, M_DONE = 3'd5;

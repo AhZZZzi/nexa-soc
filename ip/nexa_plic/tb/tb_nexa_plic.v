@@ -383,6 +383,15 @@ module tb_nexa_plic;
         apb_write(cc_addr(0), 8, 4'hF);
         wait_clk(4);
         check("edge stays idle after complete", eip_a, 0);
+        // Edge mode must NOT re-trigger after complete even if source stays high!
+        @(posedge clk); #1 irq_a_src[7] = 1'b1;
+        wait_clk(5);
+        apb_read(cc_addr(0)); check("claim steady edge ID=8", rd, 8);
+        apb_write(cc_addr(0), 8, 4'hF); // complete while irq_a_src[7] is STILL 1
+        wait_clk(5);
+        check("edge stays idle while source held high", eip_a, 0);
+        @(posedge clk); #1 irq_a_src[7] = 1'b0;
+        wait_clk(3);
         apb_write(12'h180, 0, 4'hF);
 
         //======================================================================
@@ -419,7 +428,9 @@ module tb_nexa_plic;
         apb_read(12'h100); check("aborted setup did not claim ID 9", rd, (32'h1 << 9));
 
         // Atomic claim test using DUT C (SYNC_STAGES=0):
-        // ID 1 (prio 1) is pending at SETUP; ID 2 (prio 7) asserts at the posedge ending SETUP!
+        // ID 1 (prio 1) is pending at SETUP; ID 2 (prio 7) asserts 1 cycle before SETUP posedge
+        // so at SETUP posedge ip_w[1] is still 0 (prdata captures ID 1), and right after SETUP
+        // posedge ip_w[1] becomes 1 (core_claim_id switches to ID 2 during ACCESS!).
         tgt = 2;
         apb_write(prio_addr(1), 1, 4'hF);
         apb_write(prio_addr(2), 7, 4'hF);
@@ -427,10 +438,9 @@ module tb_nexa_plic;
         apb_write(thresh_addr(0), 0, 4'hF);
         @(posedge clk); #1 irq_c_src[0] = 1'b1; // ID 1 pending
         wait_clk(2);
-        // SETUP phase sees ID 1
-        @(posedge clk); #1 psel = 1'b1; penable = 1'b0; pwrite = 1'b0; paddr = cc_addr(0);
-        // During SETUP, assert higher-priority ID 2 right before ACCESS!
-        @(posedge clk); #1 penable = 1'b1; irq_c_src[1] = 1'b1;
+        // SETUP phase: prdata sees ID 1; assert irq_c_src[1] during SETUP so ip_w[1] rises at SETUP posedge
+        @(posedge clk); #1 psel = 1'b1; penable = 1'b0; pwrite = 1'b0; paddr = cc_addr(0); irq_c_src[1] = 1'b1;
+        @(posedge clk); #1 penable = 1'b1;
         @(negedge clk); rd = prdata;
         @(posedge clk); #1 psel = 1'b0; penable = 1'b0;
         check("atomic SETUP/ACCESS returned ID 1", rd, 1);

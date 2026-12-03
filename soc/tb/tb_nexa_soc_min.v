@@ -85,6 +85,7 @@ module tb_nexa_soc_min;
         .clk        (clk),
         .rst_ext_n  (rst_ext_n),
         .boot_mode_i(2'b00),
+        .ext_irq_i  (6'd0),
         .trap_o     (trap),
         .bus_err_o  (bus_err),
         .rst_n_o    (soc_rst_n),

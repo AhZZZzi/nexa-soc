@@ -1,0 +1,11 @@
+#------------------------------------------------------------------------------
+#  NEXA-SoC | UAV AI System-on-Chip
+#------------------------------------------------------------------------------
+#  File        : requirements.txt
+#  Module      : -
+#  Description : Python packages of nexa_ai_model.
+#  Version     : 1.1
+#  Notes       : - pip install -r requirements.txt
+#------------------------------------------------------------------------------
+numpy
+opencv-contrib-python

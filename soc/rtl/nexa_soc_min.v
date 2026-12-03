@@ -25,7 +25,8 @@
 //                - Timer (APB slot 1, 0x4000_1000) and PLIC (APB slot 2,
 //                  0x4000_2000) are inside nexa_soc_min (hidden from apb_psel_o).
 //                  PLIC sources: 1..4 = Timer ch0..3, 5 = DMA, 6 = CAM0,
-//                  7 = NPU, 8 = CAM1, 9 = ISP, 10 = CPU bus_err, 11..16 = 0.
+//                  7 = NPU, 8 = CAM1, 9 = ISP, 10 = CPU bus_err,
+//                  11..16 = ext_irq_i[5:0] (board/external peripherals).
 //                - ISP (APB slot 24, 0x4001_8000) sits between the cameras and
 //                  the DMA: input 0 = camera 0 stream (front), input 1 = camera 1
 //                  stream (down), output stream -> DMA stream input. With
@@ -47,13 +48,15 @@
 `include "nexa_addr_map.vh"
 
 module nexa_soc_min #(
-    parameter ROM_INIT_FILE = "soc/fw/build/test_bus.hex",
-    parameter CAM0_EXP_PIX  = 76800,           // expected pixels per camera 0 frame
-    parameter CAM1_EXP_PIX  = 76800            // expected pixels per camera 1 frame
+    parameter ROM_INIT_FILE    = "soc/fw/build/test_bus.hex",
+    parameter CAM0_EXP_PIX     = 76800,           // expected pixels per camera 0 frame
+    parameter CAM1_EXP_PIX     = 76800,           // expected pixels per camera 1 frame
+    parameter PLIC_SYNC_STAGES = 0                // 0 = sync clk domain, >=2 = async ext_irq_i
 ) (
     input  wire        clk,
     input  wire        rst_ext_n,
     input  wire [1:0]  boot_mode_i,
+    input  wire [5:0]  ext_irq_i,                 // external IRQs -> PLIC sources 11..16
     output wire        trap_o,
     output wire        bus_err_o,
     // synchronised reset, for peripherals outside the SoC
@@ -448,9 +451,9 @@ module nexa_soc_min #(
     // ---------------- PLIC (APB slot NEXA_APB_PLIC): 16 sources, 1 target --------
     wire [31:0] plic_prdata;
     wire        plic_pready, plic_pslverr;
-    wire [15:0] plic_srcs = {6'd0, bus_err_w, isp_irq, cam1_irq, npu_irq, cam0_irq, dma_irq, timer_ch_irq};
+    wire [15:0] plic_srcs = {ext_irq_i, bus_err_w, isp_irq, cam1_irq, npu_irq, cam0_irq, dma_irq, timer_ch_irq};
 
-    nexa_apb_plic #(.NUM_SRC(16), .NUM_TGT(1), .PRIO_W(3), .SYNC_STAGES(0)) u_plic (
+    nexa_apb_plic #(.NUM_SRC(16), .NUM_TGT(1), .PRIO_W(3), .SYNC_STAGES(PLIC_SYNC_STAGES)) u_plic (
         .clk(clk), .rst_n(rst_n),
         .psel(apb_psel[`NEXA_APB_PLIC]), .penable(apb_penable), .pwrite(apb_pwrite),
         .paddr(apb_paddr[11:0]), .pwdata(apb_pwdata), .pstrb(apb_pstrb),

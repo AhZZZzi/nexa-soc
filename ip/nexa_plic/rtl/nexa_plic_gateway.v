@@ -60,18 +60,29 @@ module nexa_plic_gateway #(
     reg              prev_q;
     reg [ARM_W-1:0]  arm_q;
 
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            prev_q <= 1'b0;
-            arm_q  <= {ARM_W{1'b0}};
-        end else begin
-            prev_q <= src_sync;
-            if (ARM_W == 1)
-                arm_q <= 1'b1;
-            else
-                arm_q <= {arm_q[ARM_W-2:0], 1'b1};
+    generate
+        if (ARM_W == 1) begin : g_arm1
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    prev_q <= 1'b0;
+                    arm_q  <= 1'b0;
+                end else begin
+                    prev_q <= src_sync;
+                    arm_q  <= 1'b1;
+                end
+            end
+        end else begin : g_armn
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    prev_q <= 1'b0;
+                    arm_q  <= {ARM_W{1'b0}};
+                end else begin
+                    prev_q <= src_sync;
+                    arm_q  <= {arm_q[ARM_W-2:0], 1'b1};
+                end
+            end
         end
-    end
+    endgenerate
 
     wire armed = arm_q[ARM_W-1];
     wire rise  = armed & src_sync & ~prev_q;
