@@ -20,3 +20,8 @@ scripts/lint.sh nexa_uart1_top ip/nexa_uart/uart1/nexa_uart1.f
 Testbench `tb/tb_nexa_uart1.v`: reset values; safe reset; exact bit time with fractional divisor; 40-byte TX packet; CTS; RTS at 60 of 64; RX threshold interrupt.
 It runs at a scaled clock so the simulation is short; the register reset values
 at the real 100 MHz are checked on a second instance.
+
+## v1.1
+Two new outputs, `dma_rx_req_o` and `dma_tx_req_o` (level requests, leave open if unused),
+and a read-only `VERSION` register at 0x34 (`0x0101_0000`). The receiver now captures the
+frame format at the start bit. Register map: `../docs/nexa_uart_regs.md`.

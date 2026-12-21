@@ -1,0 +1,24 @@
+[tasks]
+pdr
+cover
+bmc
+
+[options]
+bmc: mode bmc
+bmc: depth 205
+cover: mode cover
+cover: depth 205
+pdr: mode prove
+
+[engines]
+bmc: abc bmc3
+cover: smtbmc yices
+pdr: abc pdr
+
+[script]
+read -formal nexa_uart_tx.v f_tx.v
+prep -top f_tx
+
+[files]
+../core/rtl/nexa_uart_tx.v
+f_tx.v

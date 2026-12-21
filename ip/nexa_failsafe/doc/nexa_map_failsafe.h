@@ -28,7 +28,7 @@
 #define FS_HB_TMO(i)        REG32(FAILSAFE_BASE + 0x100u + ((uint32_t)(i) << 2))
 #define FS_CAP              REG32(FAILSAFE_BASE + 0xF00u)
 #define FS_CAP2             REG32(FAILSAFE_BASE + 0xF04u)
-#define FS_CAP3             REG32(FAILSAFE_BASE + 0xF0Cu)  /* [7:0] HB_W [8] HAS_WIN [9] HAS_AUTODIS [10] TICK_EXT */
+#define FS_CAP3             REG32(FAILSAFE_BASE + 0xF0Cu)  /* [7:0] HB_W [8] HAS_WIN [9] HAS_AUTODIS [10] TICK_EXT [11] APB_LIGHT [12] HB_SHARED [13] HAS_DIAG [14] FIXED_LATCH [15] HAS_T2 [16] TICK_FIXED */
 
 #define FS_KEY_KICK         0x5AFEC0DEu
 #define FS_CMD_DISARM       0xA5A50000u

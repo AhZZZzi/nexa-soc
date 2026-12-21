@@ -5,11 +5,13 @@
 //  Module      : nexa_apb_plic
 //  Description : APB-mapped Platform-Level Interrupt Controller (PLIC).
 //                APB slot 2, base 0x4000_2000.  Technology-neutral IEEE 1364-2001
-//                Verilog: packed vector storage, balanced O(log2 N) tournament
-//                tree arbiter, atomic SETUP-latched claim handshake, optional CDC
-//                synchroniser, and registered outputs for ASIC physical design.
+//                Verilog: shared post-reset arming (minimal gateway FFs),
+//                optimised O(log2 N) tournament tree arbiter with optional
+//                PIPE_ARB pipelining, optional HAS_EDGE_MODE, atomic SETUP-
+//                latched claim handshake, and registered outputs for OpenLane /
+//                ASIC physical design.
 //  Clock/Reset : clk / rst_n (async assert, active-low)
-//  Version     : 1.1
+//  Version     : 1.2
 //  Notes       : Register map (4 KB window, word-aligned, byte strobes honoured):
 //
 //                --- Source priority (0x000 .. 0x0FC) ---
@@ -24,6 +26,7 @@
 //                --- Trigger mode (0x180 .. 0x184) ---
 //                0x180           TRIG_TYPE[31:0]  RW  bit s: 0=level, 1=rising edge
 //                0x184           TRIG_TYPE[63:32] RW  present if NUM_SRC >= 32
+//                                                    (RO 0 if HAS_EDGE_MODE=0)
 //
 //                --- Per-target enable (0x200 + tgt*0x80) ---
 //                0x200+t*0x80    IE[t][31:0]    RW   bit s = Source ID s enabled
@@ -34,7 +37,8 @@
 //                0x804+t*0x08    CLAIM_COMPL[t] R/W  read = claim ID (0 if none)
 //                                                    write = complete Source ID
 //
-//                --- Capability (0xFFC) ---
+//                --- Capability (0xFF8 .. 0xFFC) ---
+//                0xFF8           CAP2           RO   [0] HAS_EDGE_MODE, [1] PIPE_ARB
 //                0xFFC           CAP            RO   [7:0]   NUM_SRC
 //                                                    [11:8]  NUM_TGT
 //                                                    [15:12] PRIO_W
@@ -46,10 +50,12 @@
 `timescale 1ns/1ps
 
 module nexa_apb_plic #(
-    parameter NUM_SRC     = 16,       // 1..63 usable sources (Source IDs 1..NUM_SRC)
-    parameter NUM_TGT     = 1,        // 1..4  targets
-    parameter PRIO_W      = 3,        // priority bits (1..8), levels = 2^PRIO_W - 1
-    parameter SYNC_STAGES = 2         // 0 = sync bypass, or >= 2 CDC stages
+    parameter NUM_SRC       = 16,     // 1..63 usable sources (Source IDs 1..NUM_SRC)
+    parameter NUM_TGT       = 1,      // 1..4  targets
+    parameter PRIO_W        = 3,      // priority bits (1..8), levels = 2^PRIO_W - 1
+    parameter SYNC_STAGES   = 2,      // 0 = sync bypass, or >= 2 CDC stages
+    parameter HAS_EDGE_MODE = 1,      // 1 = RW TRIG_TYPE + edge detect, 0 = level only
+    parameter PIPE_ARB      = 0       // 1 = mid-tree pipeline register for higher Fmax
 ) (
     input  wire                  clk,
     input  wire                  rst_n,
@@ -129,8 +135,10 @@ module nexa_apb_plic #(
 
     wire        addr_aligned = (reg_addr[1:0] == 2'b00);
     wire [5:0]  prio_id      = reg_addr[7:2];        // 0..63
-    wire        is_prio      = addr_aligned && (reg_addr[11:8] == 4'h0) &&
-                               ({1'b0, prio_id} <= NUM_SRC_7);
+    /* verilator lint_off CMPCONST */
+    wire        prio_in_rng  = ({1'b0, prio_id} <= NUM_SRC_7);
+    /* verilator lint_on CMPCONST */
+    wire        is_prio      = addr_aligned && (reg_addr[11:8] == 4'h0) && prio_in_rng;
     wire        prio_is_rw   = is_prio && (prio_id != 6'd0);
 
     wire        word_hi      = reg_addr[2];
@@ -150,6 +158,7 @@ module nexa_apb_plic #(
     wire        is_thresh    = is_tgt && ~reg_addr[2];
     wire        is_cc        = is_tgt &&  reg_addr[2];
 
+    wire        is_cap2      = addr_aligned && (reg_addr == 12'hFF8);
     wire        is_cap       = addr_aligned && (reg_addr == 12'hFFC);
 
     //--------------------------------------------------------------------------
@@ -173,30 +182,57 @@ module nexa_apb_plic #(
     endgenerate
 
     //--------------------------------------------------------------------------
-    // Trigger mode register (0 = level-high, 1 = rising-edge; bit 0 reserved)
+    // Trigger mode register + shared post-reset arming (saves N*ARM_W FFs!)
     //--------------------------------------------------------------------------
-    reg  [63:0] trig_pad_q; // bit 0 always 0; bits [NUM_SRC:1] active
     wire [63:0] trig_mask;
+    wire [63:0] trig_pad_w;
+    wire        armed_w;
+
     generate
         if (NUM_SRC == 63) begin : g_tmask63
             assign trig_mask = {{63{1'b1}}, 1'b0};
         end else begin : g_tmaskn
             assign trig_mask = {{(63-NUM_SRC){1'b0}}, {NUM_SRC{1'b1}}, 1'b0};
         end
+
+        if (HAS_EDGE_MODE != 0) begin : g_trig_rw
+            localparam ARM_W = (SYNC_STAGES == 0) ? 1 : (SYNC_STAGES + 1);
+            reg [ARM_W-1:0] arm_q;
+
+            if (ARM_W == 1) begin : g_arm1
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n) arm_q <= 1'b0;
+                    else        arm_q <= 1'b1;
+                end
+            end else begin : g_armn
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n) arm_q <= {ARM_W{1'b0}};
+                    else        arm_q <= {arm_q[ARM_W-2:0], 1'b1};
+                end
+            end
+            assign armed_w = arm_q[ARM_W-1];
+
+            reg [63:0] trig_pad_q;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    trig_pad_q <= 64'd0;
+                end else if (reg_wr && is_trig) begin
+                    if (!word_hi)
+                        trig_pad_q[31:0]  <= byte_merge(trig_pad_q[31:0],  wd_m, strb_mask) & trig_mask[31:0];
+                    else
+                        trig_pad_q[63:32] <= byte_merge(trig_pad_q[63:32], wd_m, strb_mask) & trig_mask[63:32];
+                end
+            end
+            assign trig_pad_w = trig_pad_q;
+        end else begin : g_trig_ro
+            assign armed_w    = 1'b0;
+            assign trig_pad_w = 64'd0;
+        end
     endgenerate
 
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            trig_pad_q <= 64'd0;
-        end else if (reg_wr && is_trig) begin
-            if (!word_hi)
-                trig_pad_q[31:0]  <= byte_merge(trig_pad_q[31:0],  wd_m, strb_mask) & trig_mask[31:0];
-            else
-                trig_pad_q[63:32] <= byte_merge(trig_pad_q[63:32], wd_m, strb_mask) & trig_mask[63:32];
-        end
-    end
-
-    wire [NUM_SRC-1:0] trig_w = trig_pad_q[NUM_SRC:1];
+    /* verilator lint_off UNUSEDSIGNAL */
+    wire [NUM_SRC-1:0] trig_w = trig_pad_w[NUM_SRC:1];
+    /* verilator lint_on UNUSEDSIGNAL */
 
     //--------------------------------------------------------------------------
     // Gateways (one per usable source ID 1..NUM_SRC)
@@ -207,10 +243,14 @@ module nexa_apb_plic #(
 
     generate
         for (gs = 0; gs < NUM_SRC; gs = gs + 1) begin : g_gw
-            nexa_plic_gateway #(.SYNC_STAGES(SYNC_STAGES)) u_gw (
+            nexa_plic_gateway #(
+                .SYNC_STAGES   (SYNC_STAGES),
+                .HAS_EDGE_MODE (HAS_EDGE_MODE)
+            ) u_gw (
                 .clk         (clk),
                 .rst_n       (rst_n),
                 .irq_src_i   (irq_src_i[gs]),
+                .armed_i     (armed_w),
                 .edge_mode_i (trig_w[gs]),
                 .claim_i     (claim_w[gs]),
                 .complete_i  (complete_w[gs]),
@@ -284,7 +324,6 @@ module nexa_apb_plic #(
                 claim_id_mux = core_claim_id[ti*8 +: 8];
     end
 
-    // Capture the exact ID placed on PRDATA during SETUP so ACCESS claims the same ID
     wire setup_cc_rd = psel && !penable && !pwrite && is_cc;
     reg  [7:0] pending_claim_id_q;
     reg  [1:0] pending_claim_tgt_q;
@@ -319,9 +358,10 @@ module nexa_apb_plic #(
     // PLIC core
     //--------------------------------------------------------------------------
     nexa_plic_core #(
-        .NUM_SRC (NUM_SRC),
-        .NUM_TGT (NUM_TGT),
-        .PRIO_W  (PRIO_W)
+        .NUM_SRC  (NUM_SRC),
+        .NUM_TGT  (NUM_TGT),
+        .PRIO_W   (PRIO_W),
+        .PIPE_ARB (PIPE_ARB)
     ) u_core (
         .clk        (clk),
         .rst_n      (rst_n),
@@ -345,6 +385,8 @@ module nexa_apb_plic #(
     localparam [7:0] CAP_NSRC = NUM_SRC[7:0];
     localparam [3:0] CAP_NTGT = NUM_TGT[3:0];
     localparam [3:0] CAP_PW   = PRIO_W[3:0];
+    localparam       CAP_EDGE = (HAS_EDGE_MODE != 0) ? 1'b1 : 1'b0;
+    localparam       CAP_PIPE = (PIPE_ARB != 0)      ? 1'b1 : 1'b0;
 
     reg [31:0] prio_rdata;
     reg [31:0] ie_rdata;
@@ -375,6 +417,9 @@ module nexa_apb_plic #(
         if (is_cap) begin
             reg_rdata = {16'h504C, CAP_PW, CAP_NTGT, CAP_NSRC};
             reg_err   = reg_pwrite;
+        end else if (is_cap2) begin
+            reg_rdata = {30'd0, CAP_PIPE, CAP_EDGE};
+            reg_err   = reg_pwrite;
         end else if (is_prio) begin
             reg_rdata = prio_rdata;
             reg_err   = (prio_id == 6'd0) & reg_pwrite;
@@ -382,7 +427,9 @@ module nexa_apb_plic #(
             reg_rdata = word_hi ? ip_pad[63:32] : ip_pad[31:0];
             reg_err   = reg_pwrite;
         end else if (is_trig) begin
-            reg_rdata = word_hi ? trig_pad_q[63:32] : trig_pad_q[31:0];
+            reg_rdata = word_hi ? trig_pad_w[63:32] : trig_pad_w[31:0];
+            if (HAS_EDGE_MODE == 0)
+                reg_err = reg_pwrite;
         end else if (is_ie) begin
             reg_rdata = ie_rdata;
         end else if (is_thresh) begin

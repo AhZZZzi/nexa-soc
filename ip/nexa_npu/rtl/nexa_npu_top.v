@@ -33,14 +33,16 @@
 `timescale 1ns/1ps
 
 module nexa_npu_top #(
-    parameter ID_W       = 4,
-    parameter LANES      = 8,
-    parameter LANES_LOG2 = 3,
-    parameter IBUF_AW    = 14,
-    parameter WBUF_AW    = 11,
-    parameter BBUF_AW    = 3,
-    parameter FIFO_AW    = 3,
-    parameter LB_AW      = 7
+    parameter ID_W         = 4,
+    parameter LANES        = 8,
+    parameter LANES_LOG2   = 3,
+    parameter IBUF_AW      = 14,
+    parameter WBUF_AW      = 11,
+    parameter BBUF_AW      = 3,
+    parameter FIFO_AW      = 3,
+    parameter LB_AW        = 7,
+    parameter MAX_RD_BURST = 64,
+    parameter MAX_WR_BURST = 32
 ) (
     input  wire                 clk,
     input  wire                 rst_n,
@@ -104,14 +106,15 @@ module nexa_npu_top #(
 );
 
     localparam FIFO_DEPTH = 1 << FIFO_AW;
+    localparam RD_W       = (IBUF_AW > 18) ? (IBUF_AW + 1) : 19;
 
     // controller <-> AXI master
-    wire        rd_start, rd_valid, rd_done, rd_busy;
-    wire [31:0] rd_addr, rd_data;
-    wire [16:0] rd_words;
-    wire        st_start, st_busy, axi_err, axi_clr;
-    wire [31:0] st_addr;
-    wire [15:0] st_stride;
+    wire             rd_start, rd_valid, rd_done;
+    wire [31:0]      rd_addr, rd_data;
+    wire [RD_W-1:0]  rd_words;
+    wire             st_start, st_busy, axi_err, axi_clr;
+    wire [31:0]      st_addr;
+    wire [15:0]      st_stride;
 
     // controller <-> core
     wire [31:0]          ld_wdata;
@@ -134,11 +137,12 @@ module nexa_npu_top #(
     // core -> AXI master (results)
     wire                 res_valid, res_ready;
     wire [LANES*8-1:0]   res_data;
+    wire [FIFO_AW:0]     res_count;
 
     nexa_npu_ctrl #(
         .ID_W(ID_W), .LANES(LANES), .LANES_LOG2(LANES_LOG2),
         .IBUF_AW(IBUF_AW), .WBUF_AW(WBUF_AW), .BBUF_AW(BBUF_AW),
-        .FIFO_DEPTH(FIFO_DEPTH), .LB_AW(LB_AW)
+        .FIFO_DEPTH(FIFO_DEPTH), .LB_AW(LB_AW), .RD_W(RD_W)
     ) u_ctrl (
         .clk(clk), .rst_n(rst_n),
         .s_awid(c_awid), .s_awaddr(c_awaddr), .s_awvalid(c_awvalid), .s_awready(c_awready),
@@ -181,10 +185,14 @@ module nexa_npu_top #(
         .shift_i(shift), .relu_i(relu),
         .pool_en_i(pool_en), .pool_ow_i(pool_ow), .pool_clr_i(pool_clr),
         .res_drop_o(res_drop),
-        .res_valid_o(res_valid), .res_ready_i(res_ready), .res_data_o(res_data)
+        .res_valid_o(res_valid), .res_ready_i(res_ready), .res_data_o(res_data),
+        .res_count_o(res_count)
     );
 
-    nexa_npu_axi_m #(.ID_W(ID_W), .LANES(LANES)) u_axi (
+    nexa_npu_axi_m #(
+        .ID_W(ID_W), .LANES(LANES), .FIFO_AW(FIFO_AW), .RD_W(RD_W),
+        .MAX_RD_BURST(MAX_RD_BURST), .MAX_WR_BURST(MAX_WR_BURST)
+    ) u_axi (
         .clk(clk), .rst_n(rst_n),
         .m_awid(m_awid), .m_awaddr(m_awaddr), .m_awlen(m_awlen), .m_awsize(m_awsize),
         .m_awburst(m_awburst), .m_awvalid(m_awvalid), .m_awready(m_awready),
@@ -197,11 +205,11 @@ module nexa_npu_top #(
         .m_rvalid(m_rvalid), .m_rready(m_rready),
 
         .rd_start_i(rd_start), .rd_addr_i(rd_addr), .rd_words_i(rd_words),
-        .rd_valid_o(rd_valid), .rd_data_o(rd_data), .rd_busy_o(rd_busy), .rd_done_o(rd_done),
+        .rd_valid_o(rd_valid), .rd_data_o(rd_data), .rd_busy_o(), .rd_done_o(rd_done),
 
         .st_start_i(st_start), .st_addr_i(st_addr), .st_stride_i(st_stride),
         .res_valid_i(res_valid), .res_ready_o(res_ready), .res_data_i(res_data),
-        .st_busy_o(st_busy),
+        .res_count_i(res_count), .st_busy_o(st_busy),
 
         .clr_err_i(axi_clr), .err_o(axi_err)
     );

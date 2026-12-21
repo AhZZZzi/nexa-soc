@@ -213,7 +213,7 @@ module tb_nexa_timer;
         begin_test(1, "reset state, CAP / CAP2 registers");
         tgt = 0;
         apb_read(12'hF04); check("A CAP",  rd, 32'h544D_2004); check("A CAP no err", err, 0);
-        apb_read(12'hF08); check("A CAP2", rd, 32'h0000_0020);
+        apb_read(12'hF08); check("A CAP2", rd, 32'h0000_0120);
         for (i = 0; i < 4; i = i + 1) begin
             apb_read(ch_addr(i, R_CTRL));   check("CTRL reset",   rd, 0);
             apb_read(ch_addr(i, R_STATUS)); check("STATUS reset", rd, 0);
@@ -225,10 +225,10 @@ module tb_nexa_timer;
         check("IRQ off", irq_a, 0);
         tgt = 1;
         apb_read(12'hF04); check("B CAP",  rd, 32'h544D_1002);
-        apb_read(12'hF08); check("B CAP2", rd, 32'h0000_0008);
+        apb_read(12'hF08); check("B CAP2", rd, 32'h0000_0108);
         tgt = 2;
         apb_read(12'hF04); check("C CAP",  rd, 32'h544D_0810);
-        apb_read(12'hF08); check("C CAP2", rd, 32'h0000_0008);
+        apb_read(12'hF08); check("C CAP2", rd, 32'h0000_0108);
 
         //======================================================================
         begin_test(2, "one-shot with prescaler=0 and prescaler>0 (fires once!)");
@@ -402,11 +402,11 @@ module tb_nexa_timer;
             if (dut_a.tc_w[3])
                 coinc_seen = 1;
         end
-        // Re-arm and align apb_write ACCESS posedge with tc_w[3]==1:
-        // R_CNT ACCESS loads 0; wait_clk(3) -> cnt=3; apb_write SETUP=cnt4, ACCESS1=tc_q<=1, ACCESS2=tc_w==1 & st_clr==1
+        // Re-arm and align apb_write ACCESS posedge with tc_hit_w[3]==1:
+        // R_CNT ACCESS loads 0; wait_clk(2) -> cnt=2; apb_write SETUP=cnt3, ACCESS=cnt4 -> tc_hit_w[3]==1 & st_clr==1
         apb_write(ch_addr(3, R_STATUS), 1, 4'hF);
         apb_write(ch_addr(3, R_CNT), 0, 4'hF);
-        wait_clk(3);
+        wait_clk(2);
         apb_write(ch_addr(3, R_STATUS), 1, 4'hF);
         apb_read(ch_addr(3, R_STATUS));
         check("coincident TC not lost by W1C", rd, 1);

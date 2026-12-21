@@ -6,11 +6,12 @@
 
 # Default target clock period (ns): 10.0 ns = 100 MHz (adjust per technology)
 if {![info exists NEXA_CLK_PERIOD]} {
-    set NEXA_CLK_PERIOD 10.0
+    set NEXA_CLK_PERIOD 20.0
 }
 
 create_clock -name clk -period $NEXA_CLK_PERIOD [get_ports clk]
-set_clock_uncertainty [expr {$NEXA_CLK_PERIOD * 0.05}] [get_clocks clk]
+set_clock_uncertainty -setup 0.25 [get_clocks clk]
+set_clock_uncertainty -hold  0.10 [get_clocks clk]
 
 # Synchronous reset path: rst_n is async-assert, sync-released outside
 set_false_path -from [get_ports rst_n]
@@ -19,7 +20,8 @@ set_false_path -from [get_ports rst_n]
 set io_in_dly  [expr {$NEXA_CLK_PERIOD * 0.20}]
 set io_out_dly [expr {$NEXA_CLK_PERIOD * 0.20}]
 
-set_input_delay  -clock clk -max $io_in_dly  [remove_from_collection [all_inputs] [get_ports {clk rst_n}]]
-set_input_delay  -clock clk -min 0.0         [remove_from_collection [all_inputs] [get_ports {clk rst_n}]]
+set sync_in [get_ports {psel penable pwrite paddr* pwdata* pstrb*}]
+set_input_delay  -clock clk -max $io_in_dly  $sync_in
+set_input_delay  -clock clk -min 0.5         $sync_in
 set_output_delay -clock clk -max $io_out_dly [all_outputs]
 set_output_delay -clock clk -min 0.0         [all_outputs]

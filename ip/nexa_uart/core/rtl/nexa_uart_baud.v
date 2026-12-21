@@ -7,7 +7,7 @@
 //                16x the baud rate (tick16_o) and a free-running tick once per
 //                bit time (tick_bit_o = tick16 / 16) used for timeouts.
 //  Clock/Reset : clk / rst_n (async assert, active-low)
-//  Version     : 1.0
+//  Version     : 1.1
 //  Notes       : tick16 period = DIV + FRAC/16 clock cycles
 //                baud          = fclk / (16 * (DIV + FRAC/16))
 //                Example 100 MHz, 115200 baud: 100e6/(16*115200) = 54.25
@@ -47,11 +47,11 @@ module nexa_uart_baud #(
     wire [4:0]       acc_sum   = {1'b0, acc_q} + {1'b0, frac_i};
     wire             acc_carry = acc_sum[4];
 
-    // reload value = DIV - 1 (+1 when the accumulator overflowed)
+    // reload value = DIV - 1, or DIV when the accumulator overflowed
+    // (= DIV - 1 + carry, written as a mux: one decrementer, no second adder)
     wire [DIV_W-1:0] one       = {{(DIV_W-1){1'b0}}, 1'b1};
     wire [DIV_W-1:0] div_m1    = div_i - one;
-    wire [DIV_W-1:0] carry_ext = {{(DIV_W-1){1'b0}}, acc_carry};
-    wire [DIV_W-1:0] reload    = div_m1 + carry_ext;
+    wire [DIV_W-1:0] reload    = acc_carry ? div_i : div_m1;
     wire [DIV_W-1:0] cnt_dec   = cnt_q - one;
 
     always @(posedge clk or negedge rst_n) begin

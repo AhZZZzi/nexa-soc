@@ -3,25 +3,29 @@
 //------------------------------------------------------------------------------
 //  File        : nexa_plic_core.v
 //  Module      : nexa_plic_core
-//  Description : PLIC core with balanced O(log2(NUM_SRC)) binary tournament
-//                tree priority arbiter, per-target threshold & enable masks,
-//                and claim/complete pulse generation.
-//                Technology-neutral IEEE 1364-2001 Verilog: minimal logic
-//                depth for ASIC STA/CTS closure, registered eip_o outputs.
+//  Description : PLIC core with optimised O(log2(NUM_SRC)) binary tournament
+//                tree priority arbiter (zero-encoded eligibility eliminates
+//                separate valid bits/gates), optional mid-tree pipeline stage
+//                (PIPE_ARB=1 for high-Fmax ASICs), and registered eip_o.
+//                Technology-neutral IEEE 1364-2001 Verilog.
 //  Clock/Reset : clk / rst_n (async assert, active-low)
-//  Version     : 1.1
+//  Version     : 1.2
 //  Notes       : - Supports NUM_SRC = 1..63 usable sources (Source IDs 1..NUM_SRC;
 //                  ID 0 = no interrupt).
 //                - Tie-breaking: lower Source ID wins on equal priority.
-//                - Priority 0 disables a source; only priority > thresh_i fires.
-//                - Balanced binary tree avoids linear O(N) comparator chains.
+//                - Zero-priority encoding: ineligible sources enter leaf with
+//                  priority = 0, so (r_p > l_p) alone handles eligibility and
+//                  tie-breaking at every tree node with minimal area & delay.
+//                - PIPE_ARB = 1 inserts registers halfway down the tree
+//                  (at level LEVELS/2), halving combinational critical path.
 //------------------------------------------------------------------------------
 `timescale 1ns/1ps
 
 module nexa_plic_core #(
-    parameter NUM_SRC = 16,        // 1..63 usable interrupt sources (IDs 1..NUM_SRC)
-    parameter NUM_TGT = 1,         // 1..4 targets (harts/contexts)
-    parameter PRIO_W  = 3          // priority bits, 1..8 (0 = disabled)
+    parameter NUM_SRC  = 16,       // 1..63 usable interrupt sources (IDs 1..NUM_SRC)
+    parameter NUM_TGT  = 1,        // 1..4 targets (harts/contexts)
+    parameter PRIO_W   = 3,        // priority bits, 1..8 (0 = disabled)
+    parameter PIPE_ARB = 0         // 0 = 1-cycle combo tree, 1 = mid-tree pipeline reg
 ) (
     input  wire                       clk,
     input  wire                       rst_n,
@@ -58,9 +62,7 @@ module nexa_plic_core #(
                         (TREE_N == 16) ? 4 :
                         (TREE_N == 32) ? 5 : 6;
 
-    // Total nodes in heap-like packed array: level 0 has TREE_N, level 1 has TREE_N/2, ...
-    // Sum = 2*TREE_N - 1; each level lv starts at offset (2*TREE_N - (TREE_N >> (lv-1))).
-    // Even simpler: fixed 2D stride per level (LEVELS+1) * TREE_N nodes.
+    localparam PIPE_LV      = (LEVELS > 1) ? (LEVELS / 2) : 1;
     localparam NODES_STRIDE = TREE_N;
 
     //--------------------------------------------------------------------------
@@ -72,12 +74,11 @@ module nexa_plic_core #(
             wire [PRIO_W-1:0] tgt_thresh = thresh_i[gt*PRIO_W +: PRIO_W];
 
             /* verilator lint_off UNUSEDSIGNAL */
-            wire [(LEVELS+1)*NODES_STRIDE-1:0]        t_val;
             wire [(LEVELS+1)*NODES_STRIDE*PRIO_W-1:0] t_prio;
             wire [(LEVELS+1)*NODES_STRIDE*8-1:0]      t_id;
             /* verilator lint_on UNUSEDSIGNAL */
 
-            // Level 0: leaves (sources 0..NUM_SRC-1 -> IDs 1..NUM_SRC)
+            // Level 0: leaves (ineligible sources forced to prio=0, id=0)
             for (k = 0; k < TREE_N; k = k + 1) begin : g_leaf
                 if (k < NUM_SRC) begin : g_src
                     wire [PRIO_W-1:0] s_prio = prio_i[k*PRIO_W +: PRIO_W];
@@ -85,11 +86,9 @@ module nexa_plic_core #(
                                                ie_i[gt*NUM_SRC + k] &&
                                                (s_prio > tgt_thresh);
                     localparam [7:0] SRC_ID = k + 1;
-                    assign t_val[k]                 = s_elig;
                     assign t_prio[k*PRIO_W +: PRIO_W] = s_elig ? s_prio : {PRIO_W{1'b0}};
                     assign t_id[k*8 +: 8]           = s_elig ? SRC_ID : 8'd0;
                 end else begin : g_pad
-                    assign t_val[k]                 = 1'b0;
                     assign t_prio[k*PRIO_W +: PRIO_W] = {PRIO_W{1'b0}};
                     assign t_id[k*8 +: 8]           = 8'd0;
                 end
@@ -102,30 +101,44 @@ module nexa_plic_core #(
                 localparam integer N_CUR    = TREE_N >> lv;
 
                 for (n = 0; n < N_CUR; n = n + 1) begin : g_node
-                    wire              l_v  = t_val[PREV_OFF + 2*n];
-                    wire              r_v  = t_val[PREV_OFF + 2*n + 1];
                     wire [PRIO_W-1:0] l_p  = t_prio[(PREV_OFF + 2*n)*PRIO_W +: PRIO_W];
                     wire [PRIO_W-1:0] r_p  = t_prio[(PREV_OFF + 2*n + 1)*PRIO_W +: PRIO_W];
                     wire [7:0]        l_id = t_id[(PREV_OFF + 2*n)*8 +: 8];
                     wire [7:0]        r_id = t_id[(PREV_OFF + 2*n + 1)*8 +: 8];
 
-                    wire take_r = r_v && (!l_v || (r_p > l_p));
+                    wire              take_r = (r_p > l_p);
+                    wire [PRIO_W-1:0] win_p  = take_r ? r_p  : l_p;
+                    wire [7:0]        win_id = take_r ? r_id : l_id;
 
-                    assign t_val[CUR_OFF + n]                 = l_v | r_v;
-                    assign t_prio[(CUR_OFF + n)*PRIO_W +: PRIO_W] = take_r ? r_p  : l_p;
-                    assign t_id[(CUR_OFF + n)*8 +: 8]           = take_r ? r_id : l_id;
+                    if (PIPE_ARB != 0 && lv == PIPE_LV) begin : g_pipe
+                        reg [PRIO_W-1:0] p_q;
+                        reg [7:0]        id_q;
+                        always @(posedge clk or negedge rst_n) begin
+                            if (!rst_n) begin
+                                p_q  <= {PRIO_W{1'b0}};
+                                id_q <= 8'd0;
+                            end else begin
+                                p_q  <= win_p;
+                                id_q <= win_id;
+                            end
+                        end
+                        assign t_prio[(CUR_OFF + n)*PRIO_W +: PRIO_W] = p_q;
+                        assign t_id[(CUR_OFF + n)*8 +: 8]           = id_q;
+                    end else begin : g_comb
+                        assign t_prio[(CUR_OFF + n)*PRIO_W +: PRIO_W] = win_p;
+                        assign t_id[(CUR_OFF + n)*8 +: 8]           = win_id;
+                    end
                 end
 
                 // Tie off unused upper nodes in this level for lint cleanliness
                 for (n = N_CUR; n < NODES_STRIDE; n = n + 1) begin : g_unused
-                    assign t_val[CUR_OFF + n]                 = 1'b0;
                     assign t_prio[(CUR_OFF + n)*PRIO_W +: PRIO_W] = {PRIO_W{1'b0}};
                     assign t_id[(CUR_OFF + n)*8 +: 8]           = 8'd0;
                 end
             end
 
             localparam integer ROOT_IDX = LEVELS * NODES_STRIDE;
-            wire       has_irq_w = t_val[ROOT_IDX];
+            wire       has_irq_w = |t_prio[ROOT_IDX*PRIO_W +: PRIO_W];
             wire [7:0] best_id_w = has_irq_w ? t_id[ROOT_IDX*8 +: 8] : 8'd0;
 
             assign claim_id_o[gt*8 +: 8] = best_id_w;

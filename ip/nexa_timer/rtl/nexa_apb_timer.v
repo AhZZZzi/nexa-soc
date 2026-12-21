@@ -5,16 +5,16 @@
 //  Module      : nexa_apb_timer
 //  Description : Multi-channel APB timer (APB slot 1, base 0x4000_1000).
 //                Technology-neutral IEEE 1364-2001 Verilog, fully parameterised,
-//                packed-vector storage (portable across all sim/synth/ASIC PD
-//                tools), registered outputs for clean hierarchical STA.
+//                down-counting prescaler, optional RELOAD FFs (HAS_RELOAD),
+//                registered outputs for clean OpenLane / ASIC physical design.
 //  Clock/Reset : clk / rst_n (async assert, active-low)
-//  Version     : 1.1
+//  Version     : 1.2
 //  Notes       : Register map (per channel c = 0..NUM_CH-1, stride 0x20):
 //                c*0x20 + 0x00  CTRL      RW     [0] EN  [1] MODE  [2] IRQ_EN
 //                c*0x20 + 0x04  STATUS    R/W1C  [0] TC (terminal count sticky)
 //                c*0x20 + 0x08  PRESCALER RW     [PSC_W-1:0] divider (N+1 clks)
 //                c*0x20 + 0x0C  COMPARE   RW     [WIDTH-1:0] compare match
-//                c*0x20 + 0x10  RELOAD    RW     [WIDTH-1:0] auto-reload value
+//                c*0x20 + 0x10  RELOAD    RW     [WIDTH-1:0] auto-reload (0 if HAS_RELOAD=0)
 //                c*0x20 + 0x14  COUNTER   RW     read = current count,
 //                                                write = load counter
 //                c*0x20 + 0x18, 0x1C      reserved -> PSLVERR
@@ -22,19 +22,18 @@
 //                Global registers:
 //                0xF00  IRQ_AGG   RO  bit c = STATUS[c].TC & CTRL[c].IRQ_EN
 //                0xF04  CAP       RO  [7:0] NUM_CH, [15:8] WIDTH, [31:16] 0x544D ("TM")
-//                0xF08  CAP2      RO  [7:0] PSC_W, [31:8] 0
+//                0xF08  CAP2      RO  [7:0] PSC_W, [8] HAS_RELOAD, [31:9] 0
 //
 //                Byte strobes (pstrb) are honoured on all RW registers.
 //                Write to RO or access to unmapped offset -> PSLVERR.
-//                All outputs (prdata, pslverr, irq_o, ch_irq_o, tc_o) are
-//                registered for glitch-free ASIC physical design.
 //------------------------------------------------------------------------------
 `timescale 1ns/1ps
 
 module nexa_apb_timer #(
-    parameter NUM_CH = 4,          // number of timer channels, 1..16
-    parameter WIDTH  = 32,         // counter width, 8..32
-    parameter PSC_W  = WIDTH       // prescaler width, 1..32
+    parameter NUM_CH     = 4,      // number of timer channels, 1..16
+    parameter WIDTH      = 32,     // counter width, 8..32
+    parameter PSC_W      = 16,     // prescaler width, 1..32
+    parameter HAS_RELOAD = 1       // 1 = RW RELOAD reg, 0 = reload fixed 0 (saves FFs)
 ) (
     input  wire              clk,
     input  wire              rst_n,
@@ -126,9 +125,10 @@ module nexa_apb_timer #(
     reg  [NUM_CH-1:0]       status_q;   // TC sticky flag per channel
     reg  [NUM_CH*PSC_W-1:0] psc_q;
     reg  [NUM_CH*WIDTH-1:0] cmp_q;
-    reg  [NUM_CH*WIDTH-1:0] rld_q;
+    wire [NUM_CH*WIDTH-1:0] rld_w;
 
     wire [NUM_CH*WIDTH-1:0] cnt_w;
+    wire [NUM_CH-1:0]       tc_hit_w;
     wire [NUM_CH-1:0]       tc_w;
 
     // 32-bit zero-extended channel buses (avoids zero-width replication in Verilog-2001)
@@ -151,23 +151,37 @@ module nexa_apb_timer #(
 
             if (WIDTH == 32) begin : g_w32
                 assign cmp_ext_v[g*32 +: 32] = cmp_q[g*32 +: 32];
-                assign rld_ext_v[g*32 +: 32] = rld_q[g*32 +: 32];
+                assign rld_ext_v[g*32 +: 32] = rld_w[g*32 +: 32];
                 assign cnt_ext_v[g*32 +: 32] = cnt_w[g*32 +: 32];
             end else begin : g_wn
                 assign cmp_ext_v[g*32 +: 32] = {{(32-WIDTH){1'b0}}, cmp_q[g*WIDTH +: WIDTH]};
-                assign rld_ext_v[g*32 +: 32] = {{(32-WIDTH){1'b0}}, rld_q[g*WIDTH +: WIDTH]};
+                assign rld_ext_v[g*32 +: 32] = {{(32-WIDTH){1'b0}}, rld_w[g*WIDTH +: WIDTH]};
                 assign cnt_ext_v[g*32 +: 32] = {{(32-WIDTH){1'b0}}, cnt_w[g*WIDTH +: WIDTH]};
             end
 
             wire [2:0]       ctrl_n = reg_wstrb[0] ? reg_wdata[2:0] : ctrl_q[g*3 +: 3];
             wire [PSC_W-1:0] psc_n  = (psc_q[g*PSC_W +: PSC_W] & ~strb_mask[PSC_W-1:0]) | wd_m[PSC_W-1:0];
             wire [WIDTH-1:0] cmp_n  = (cmp_q[g*WIDTH +: WIDTH] & ~strb_mask[WIDTH-1:0]) | wd_m[WIDTH-1:0];
-            wire [WIDTH-1:0] rld_n  = (rld_q[g*WIDTH +: WIDTH] & ~strb_mask[WIDTH-1:0]) | wd_m[WIDTH-1:0];
             wire [WIDTH-1:0] cnt_n  = (cnt_w[g*WIDTH +: WIDTH] & ~strb_mask[WIDTH-1:0]) | wd_m[WIDTH-1:0];
 
             wire        wr_this = reg_wr && ch_valid && (ch_sel == g[3:0]);
             wire        load_p  = wr_this && (reg_sel == R_COUNTER);
             wire        st_clr  = wr_this && (reg_sel == R_STATUS) && wd_m[0];
+
+            if (HAS_RELOAD != 0) begin : g_rld_rw
+                reg  [WIDTH-1:0] rld_q;
+                wire [WIDTH-1:0] rld_n = (rld_q & ~strb_mask[WIDTH-1:0]) | wd_m[WIDTH-1:0];
+
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n)
+                        rld_q <= {WIDTH{1'b0}};
+                    else if (wr_this && (reg_sel == R_RELOAD))
+                        rld_q <= rld_n;
+                end
+                assign rld_w[g*WIDTH +: WIDTH] = rld_q;
+            end else begin : g_rld_zero
+                assign rld_w[g*WIDTH +: WIDTH] = {WIDTH{1'b0}};
+            end
 
             nexa_timer_ch #(.WIDTH(WIDTH), .PSC_W(PSC_W)) u_ch (
                 .clk        (clk),
@@ -176,10 +190,11 @@ module nexa_apb_timer #(
                 .mode_i     (ctrl_q[g*3 + 1]),
                 .prescaler_i(psc_q[g*PSC_W +: PSC_W]),
                 .compare_i  (cmp_q[g*WIDTH +: WIDTH]),
-                .reload_i   (rld_q[g*WIDTH +: WIDTH]),
+                .reload_i   (rld_w[g*WIDTH +: WIDTH]),
                 .load_i     (load_p),
                 .load_val_i (cnt_n),
                 .counter_o  (cnt_w[g*WIDTH +: WIDTH]),
+                .tc_hit_o   (tc_hit_w[g]),
                 .tc_o       (tc_w[g])
             );
 
@@ -189,17 +204,15 @@ module nexa_apb_timer #(
                     status_q[g]             <= 1'b0;
                     psc_q[g*PSC_W +: PSC_W] <= {PSC_W{1'b0}};
                     cmp_q[g*WIDTH +: WIDTH] <= {WIDTH{1'b1}};
-                    rld_q[g*WIDTH +: WIDTH] <= {WIDTH{1'b0}};
                 end else begin
                     // Coincident HW set + SW W1C: HW wins so no TC event is lost
-                    status_q[g] <= (status_q[g] & ~st_clr) | tc_w[g];
+                    status_q[g] <= (status_q[g] & ~st_clr) | tc_hit_w[g];
 
                     if (wr_this) begin
                         case (reg_sel)
                             R_CTRL:      ctrl_q[g*3 +: 3]        <= ctrl_n;
                             R_PRESCALER: psc_q[g*PSC_W +: PSC_W] <= psc_n;
                             R_COMPARE:   cmp_q[g*WIDTH +: WIDTH] <= cmp_n;
-                            R_RELOAD:    rld_q[g*WIDTH +: WIDTH] <= rld_n;
                             default:     ;
                         endcase
                     end
@@ -236,81 +249,61 @@ module nexa_apb_timer #(
     assign tc_o     = tc_w;
 
     //--------------------------------------------------------------------------
-    // Read mux (combinational in reg_addr / reg_pwrite only for u_regif)
+    // Flat AND-OR read mux (combinational in reg_addr / reg_pwrite for u_regif)
     //--------------------------------------------------------------------------
     localparam [7:0] CAP_NCH  = NUM_CH[7:0];
     localparam [7:0] CAP_WID  = WIDTH[7:0];
     localparam [7:0] CAP_PSCW = PSC_W[7:0];
+    localparam       CAP_RLD  = (HAS_RELOAD != 0) ? 1'b1 : 1'b0;
 
     wire [31:0] irq_agg_ext;
+    wire [31:0] ch_word_g [0:NUM_CH-1];
+    wire [NUM_CH*32-1:0] ch_word_masked;
+
     generate
         if (NUM_CH == 32) begin : g_agg32
             assign irq_agg_ext = irq_pending_w;
         end else begin : g_aggn
             assign irq_agg_ext = {{(32-NUM_CH){1'b0}}, irq_pending_w};
         end
+
+        for (g = 0; g < NUM_CH; g = g + 1) begin : g_rd
+            reg [31:0] word_r;
+            always @* begin
+                case (reg_sel)
+                    R_CTRL:      word_r = {29'd0, ctrl_q[g*3 +: 3]};
+                    R_STATUS:    word_r = {31'd0, status_q[g]};
+                    R_PRESCALER: word_r = psc_ext_v[g*32 +: 32];
+                    R_COMPARE:   word_r = cmp_ext_v[g*32 +: 32];
+                    R_RELOAD:    word_r = rld_ext_v[g*32 +: 32];
+                    R_COUNTER:   word_r = cnt_ext_v[g*32 +: 32];
+                    default:     word_r = 32'd0;
+                endcase
+            end
+            assign ch_word_g[g] = word_r;
+            assign ch_word_masked[g*32 +: 32] = ch_word_g[g] & {32{ch_valid && (ch_sel == g[3:0])}};
+        end
     endgenerate
 
-    reg [31:0] ch_rdata;
-    reg        ch_err;
-    integer    c;
+    wire [31:0] cap_val  = {16'h544D, CAP_WID, CAP_NCH};
+    wire [31:0] cap2_val = {23'd0, CAP_RLD, CAP_PSCW};
 
+    integer c;
     always @* begin
-        ch_rdata = 32'd0;
-        ch_err   = 1'b0;
-        if (ch_valid) begin
-            case (reg_sel)
-                R_CTRL: begin
-                    for (c = 0; c < NUM_CH; c = c + 1)
-                        if (ch_sel == c[3:0])
-                            ch_rdata = {29'd0, ctrl_q[c*3 +: 3]};
-                end
-                R_STATUS: begin
-                    for (c = 0; c < NUM_CH; c = c + 1)
-                        if (ch_sel == c[3:0])
-                            ch_rdata = {31'd0, status_q[c]};
-                end
-                R_PRESCALER: begin
-                    for (c = 0; c < NUM_CH; c = c + 1)
-                        if (ch_sel == c[3:0])
-                            ch_rdata = psc_ext_v[c*32 +: 32];
-                end
-                R_COMPARE: begin
-                    for (c = 0; c < NUM_CH; c = c + 1)
-                        if (ch_sel == c[3:0])
-                            ch_rdata = cmp_ext_v[c*32 +: 32];
-                end
-                R_RELOAD: begin
-                    for (c = 0; c < NUM_CH; c = c + 1)
-                        if (ch_sel == c[3:0])
-                            ch_rdata = rld_ext_v[c*32 +: 32];
-                end
-                R_COUNTER: begin
-                    for (c = 0; c < NUM_CH; c = c + 1)
-                        if (ch_sel == c[3:0])
-                            ch_rdata = cnt_ext_v[c*32 +: 32];
-                end
-                default: ch_err = 1'b1;
-            endcase
-        end else if (!is_global) begin
-            ch_err = 1'b1;
-        end
+        reg_rdata = (irq_agg_ext & {32{is_irq_agg}})
+                  | (cap_val     & {32{is_cap}})
+                  | (cap2_val    & {32{is_cap2}});
+        for (c = 0; c < NUM_CH; c = c + 1)
+            reg_rdata = reg_rdata | ch_word_masked[c*32 +: 32];
     end
 
+    wire reg_sel_ok = (reg_sel <= R_COUNTER);
+    wire ro_reload  = ch_valid && (reg_sel == R_RELOAD) && (HAS_RELOAD == 0);
+
     always @* begin
-        if (is_irq_agg) begin
-            reg_rdata = irq_agg_ext;
-            reg_err   = reg_pwrite;
-        end else if (is_cap) begin
-            reg_rdata = {16'h544D, CAP_WID, CAP_NCH};
-            reg_err   = reg_pwrite;
-        end else if (is_cap2) begin
-            reg_rdata = {24'd0, CAP_PSCW};
-            reg_err   = reg_pwrite;
-        end else begin
-            reg_rdata = ch_rdata;
-            reg_err   = ch_err;
-        end
+        reg_err = (!ch_valid && !is_global)
+                || (ch_valid && !reg_sel_ok)
+                || ((is_global || ro_reload) && reg_pwrite);
     end
 
 endmodule

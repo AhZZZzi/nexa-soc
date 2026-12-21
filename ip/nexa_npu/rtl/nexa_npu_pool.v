@@ -88,8 +88,9 @@ module nexa_npu_pool #(
         end
     end
 
-    // line buffer read: the entry of the pair this word belongs to
-    wire [LB_AW-1:0]    lb_raddr = ox_q[LB_AW:1];
+    // line buffer read: the entry of the pair this word belongs to (safe for LB_AW >= 8)
+    wire [7:0]          ox_half  = {1'b0, ox_q[7:1]};
+    wire [LB_AW-1:0]    lb_raddr = ox_half[LB_AW-1:0];
     wire [LANES*8-1:0]  lb_rdata;
 
     //--------------------------------------------------------------------------

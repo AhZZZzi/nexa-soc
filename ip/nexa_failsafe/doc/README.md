@@ -48,6 +48,11 @@ input pins. If the PicoRV32 hangs, the heartbeat / watchdog still cuts the motor
 | `TICK_EXT` | 0 | 1 = use `tick_i` (e.g. timer `tc_o[0]`), no internal divider |
 | `HAS_WIN` | 1 | 0 = no watchdog window register/comparator |
 | `HAS_AUTODIS` | 1 | 0 = no auto-disarm register/counter |
+| `HAS_DIAG` | 1 | 0 = no IRQ and no sticky diagnostics (`irq_o = 0`) |
+| `FIXED_LATCH` | 0 | 1 = every source always latched, no `SRC_LATCH` register |
+| `HAS_T2` | 1 | 0 = no `WDT_T2` register, stage 2 lasts as long as stage 1 |
+| `TICK_FIXED` | 0 | 1 = constant tick divider, no `TICK_DIV` register (with `TICK_EXT=0`) |
+| `HB_SHARED` | 0 | 1 = one timeout register for all heartbeat sources (`HB_TMO[i]` alias); saves `(NUM_HB-1)*HB_W` flops |
 | `APB_LIGHT` | 0 | 1 = combinational PRDATA/PSLVERR, no `nexa_apb_regif` (-33 flops); needs timing margin on the SoC APB path |
 | `IN_SYNC` | 0 | 0 = inputs already synchronous, >=2 = `nexa_cdc_sync` stages |
 | `RST_HOLD` | 16 | clocks `wdt_rst_req_o` stays high (counter sized automatically) |
@@ -66,16 +71,31 @@ ignore writes without a bus error, so one driver runs on every configuration
 ### Size knobs (estimate, flops incl. the APB front-end)
 | configuration | flops |
 |---|---|
-| v1.0 default (for reference) | ~440 |
-| v1.2 default (internal tick, window, auto-disarm) | ~375 |
-| v1.2 macro default (`TICK_EXT=1`, no window, no auto-disarm) | ~295 |
-| same + `APB_LIGHT=1` | ~260 |
-| lean: 2 HB, 2 FLT, 2 pre-arm, `CNT_W=12`, `HB_W=10`, ext tick, no win/AD, light | ~185 |
+| default (internal tick, window, auto-disarm, diagnostics) | ~375 |
+| macro: `TICK_EXT=1`, no window, no auto-disarm | ~290 |
+| + `HAS_DIAG=0` (no IRQ / sticky diagnostics) | ~265 |
+| + `FIXED_LATCH=1`, `HAS_T2=0` | ~240 |
+| + `APB_LIGHT=1` | ~205 |
+| + `HB_SHARED=1` | ~180 |
+| tiny: 2 HB, 2 FLT, 2 pre-arm, `CNT_W=12`, `HB_W=10`, all options above | ~125 |
 
-About 25 % of the flops in the macro default have no reset (plain, smaller cell).
-Part of the saving over v1.0 comes from narrower default widths; the rest from down
-counters (no magnitude comparators), the small reset-hold counter, optional features,
-the shared tick and the optional light APB front-end.
+Hand count of the RTL registers (before synthesis), not tool results.
+
+| option | what is removed | what you lose |
+|---|---|---|
+| `TICK_EXT=1` | internal divider (2*TICK_W+1 flops) | needs a tick from the SoC (timer `tc_o`) |
+| `TICK_FIXED=1` | `TICK_DIV` register (TICK_W flops) | tick period fixed at `TICK_DIV_RST` |
+| `HAS_WIN=0` | window register + comparator | no windowed watchdog |
+| `HAS_AUTODIS=0` | auto-disarm register + counter | no auto-disarm after landing |
+| `HAS_T2=0` | `WDT_T2` register (CNT_W flops) | stage 2 lasts as long as stage 1 |
+| `FIXED_LATCH=1` | `SRC_LATCH` register (NUM_SRC flops) | sources can not follow the live input (no auto-resume) |
+| `HAS_DIAG=0` | IRQ + sticky flags (~21 flops, ~28 after synthesis sweeps dead logic) | no `irq_o`, no ARM_FAIL / BAD_KICK / IRQ regs |
+| `HB_SHARED=1` | `(NUM_HB-1)*HB_W` flops | one heartbeat timeout for all sources |
+| `APB_LIGHT=1` | registered PRDATA/PSLVERR (33 flops) | combinational PRDATA, needs bus timing margin |
+
+Registers of removed features read 0 and ignore writes without a bus error (read `CAP3`
+bits 8-16). `fs_active_o` / `fs_kill_o` are decoded from the 2-bit `fs_action` flop, so they
+cost no flops of their own (v1.3).
 
 ### Sharing the tick with the SoC (saves 2*TICK_W+1 flops)
 `nexa_apb_timer` already outputs `tc_o[ch]`, a 1-clock pulse per match. Program one

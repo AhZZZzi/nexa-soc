@@ -63,33 +63,28 @@ module nexa_npu_post #(
                                                : (32'sd1 <<< (shift_i - 5'd1));
 
     //--------------------------------------------------------------------------
-    // saturation
-    //--------------------------------------------------------------------------
-    function [7:0] sat8;
-        input signed [31:0] x;
-        input               relu;
-        begin
-            if (x > 32'sd127)                     sat8 = 8'd127;
-            else if (relu && x < 32'sd0)          sat8 = 8'd0;
-            else if (!relu && x < -32'sd128)      sat8 = 8'h80;
-            else                                  sat8 = x[7:0];
-        end
-    endfunction
-
-    //--------------------------------------------------------------------------
-    // lanes
+    // lanes (S3 compresses upper bits [31:7] to {sign, inrange} -> -22 FFs/lane)
     //--------------------------------------------------------------------------
     genvar l;
     generate
         for (l = 0; l < LANES; l = l + 1) begin : g_lane
-            reg signed [31:0] s1_q, s2_q, s3_q;
-            reg        [7:0]  s4_q;
+            reg signed [31:0] s1_q, s2_q;
+            reg        [7:0]  s3_lo_q, s4_q;
+            reg               s3_sign_q, s3_inrange_q;
+
+            wire signed [31:0] sh_w      = s2_q >>> shift_i;
+            wire               hi_all0_w = ~|sh_w[30:7];
+            wire               hi_all1_w =  &sh_w[30:7];
 
             always @(posedge clk) begin
-                s1_q <= $signed(acc_i[l*32 +: 32]) + $signed(bias_i[l*32 +: 32]);
-                s2_q <= s1_q + rnd;
-                s3_q <= s2_q >>> shift_i;
-                s4_q <= sat8(s3_q, relu_i);
+                s1_q         <= $signed(acc_i[l*32 +: 32]) + $signed(bias_i[l*32 +: 32]);
+                s2_q         <= s1_q + rnd;
+                s3_lo_q      <= sh_w[7:0];
+                s3_sign_q    <= sh_w[31];
+                s3_inrange_q <= sh_w[31] ? hi_all1_w : hi_all0_w;
+                if (relu_i && s3_sign_q) s4_q <= 8'd0;
+                else if (!s3_inrange_q)  s4_q <= s3_sign_q ? 8'h80 : 8'd127;
+                else                     s4_q <= s3_lo_q;
             end
 
             assign res_o[l*8 +: 8] = s4_q;

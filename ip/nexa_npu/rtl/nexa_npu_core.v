@@ -79,7 +79,8 @@ module nexa_npu_core #(
     // ---------------- results ----------------
     output wire                         res_valid_o,
     input  wire                         res_ready_i,
-    output wire [LANES*8-1:0]           res_data_o
+    output wire [LANES*8-1:0]           res_data_o,
+    output wire [FIFO_AW:0]             res_count_o
 );
 
     localparam NB = LANES / 4;
@@ -201,7 +202,7 @@ module nexa_npu_core #(
         .wr_en_i(pool_en_i ? pool_valid : post_valid),
         .wr_data_i(pool_en_i ? pool_res : post_res),
         .rd_valid_o(res_valid_o), .rd_ready_i(res_ready_i), .rd_data_o(res_data_o),
-        .count_o()
+        .count_o(res_count_o)
     );
 
 endmodule

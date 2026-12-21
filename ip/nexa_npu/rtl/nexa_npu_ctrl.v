@@ -55,7 +55,8 @@ module nexa_npu_ctrl #(
     parameter WBUF_AW     = 11,
     parameter BBUF_AW     = 3,
     parameter FIFO_DEPTH  = 8,
-    parameter LB_AW       = 7
+    parameter LB_AW       = 7,
+    parameter RD_W        = 19
 ) (
     input  wire                 clk,
     input  wire                 rst_n,
@@ -87,7 +88,7 @@ module nexa_npu_ctrl #(
     // ---------------- AXI master engines ----------------
     output wire                 rd_start_o,
     output wire [31:0]          rd_addr_o,
-    output wire [16:0]          rd_words_o,
+    output wire [RD_W-1:0]      rd_words_o,
     input  wire                 rd_valid_i,
     input  wire [31:0]          rd_data_i,
     input  wire                 rd_done_i,
@@ -126,13 +127,17 @@ module nexa_npu_ctrl #(
     output wire                 irq_o
 );
 
-    localparam NB          = LANES / 4;
-    localparam [7:0] INFO_LANES = LANES;
-    localparam [7:0] INFO_FIFO  = FIFO_DEPTH;
+    localparam NB           = LANES / 4;
+    localparam [7:0] INFO_LANES = LANES[7:0];
+    localparam [7:0] INFO_FIFO  = FIFO_DEPTH[7:0];
     localparam [7:0] INFO_OG    = 1 << BBUF_AW;
-    localparam MAX_OG      = 1 << BBUF_AW;
-    localparam IBUF_BYTES  = 1 << IBUF_AW;
+    localparam MAX_OG       = 1 << BBUF_AW;
+    localparam IBUF_BYTES   = 1 << IBUF_AW;
     localparam WBUF_ENTRIES = 1 << WBUF_AW;
+    localparam IADDR_W      = (IBUF_AW > 16) ? IBUF_AW : 16;
+    localparam WADDR_W      = (WBUF_AW > 16) ? WBUF_AW : 16;
+    localparam LDROW_W      = (IADDR_W > WADDR_W) ? IADDR_W : WADDR_W;
+    localparam OG_W         = (BBUF_AW >= 6) ? (BBUF_AW + 1) : 6;
 
     localparam [11:0] A_CTRL = 12'd0, A_STATUS = 12'd1, A_IN   = 12'd2,
                       A_WGT  = 12'd3, A_BIAS   = 12'd4, A_OUT  = 12'd5,
@@ -195,15 +200,15 @@ module nexa_npu_ctrl #(
     wire [7:0] cin_q  = dim_q[23:16];
     wire [7:0] cout_q = dim_q[31:24];
 
-    // derived layer geometry
-    reg [7:0]  ow_m1_q, oh_m1_q;
-    reg [11:0] taps_q, tmax_q;
-    reg [10:0] jmax_q;
-    reg [5:0]  og_n_q;
-    reg [15:0] rowstride_q;
-    reg [23:0] in_bytes_q;
-    reg [16:0] wentries_q;
-    reg [16:0] in_words_q, w_words_q;
+    // derived layer geometry (non-reset datapath)
+    reg [7:0]          ow_m1_q, oh_m1_q;
+    reg [11:0]         taps_q, tmax_q;
+    reg [10:0]         jmax_q;
+    reg [OG_W-1:0]     og_n_q;
+    reg [15:0]         rowstride_q;
+    reg [23:0]         in_bytes_q;
+    reg [16:0]         wentries_q;
+    reg [RD_W-1:0]     in_words_q, w_words_q;
 
     // ---- configuration check (combinational on the registers) ----
     wire pool_q   = quant_q[9];
@@ -237,7 +242,7 @@ module nexa_npu_ctrl #(
         case (mstep_q)
             2'd0:    begin mul_a = {8'd0, w_q};              mul_b = {8'd0, cin_q}; end
             2'd1:    begin mul_a = {8'd0, h_q};              mul_b = rowstride_q;   end
-            default: begin mul_a = {10'd0, og_n_q};          mul_b = {4'd0, taps_q}; end
+            default: begin mul_a = {{(16-OG_W){1'b0}}, og_n_q}; mul_b = {4'd0, taps_q}; end
         endcase
     end
 
@@ -250,18 +255,17 @@ module nexa_npu_ctrl #(
     //==========================================================================
     // loader
     //==========================================================================
-    reg [1:0]  ld_kind_q;
-    reg [5:0]  ld_bank_q, ld_bank_max_q;
-    reg [15:0] ld_row_q;
-    reg        ld_v_q;
-    reg [31:0] ld_d_q;
-    reg [1:0]  flush_q;
+    reg [1:0]          ld_kind_q;
+    reg [5:0]          ld_bank_q, ld_bank_max_q;
+    reg [LDROW_W-1:0]  ld_row_q;
+    reg                ld_v_q;
+    reg [31:0]         ld_d_q;
 
     assign rd_start_o = (state_q == S_LD_START);
     assign rd_addr_o  = (ld_kind_q == K_W) ? wgt_addr_q :
                         (ld_kind_q == K_B) ? bias_addr_q : in_addr_q;
     assign rd_words_o = (ld_kind_q == K_W) ? w_words_q :
-                        (ld_kind_q == K_B) ? {9'd0, cout_q} : in_words_q;
+                        (ld_kind_q == K_B) ? {{(RD_W-8){1'b0}}, cout_q} : in_words_q;
 
     assign ld_wdata_o   = ld_d_q;
     assign ibuf_we_o    = ld_v_q & (ld_kind_q == K_I);
@@ -288,17 +292,17 @@ module nexa_npu_ctrl #(
     //==========================================================================
     // sequencer
     //==========================================================================
-    reg [5:0]  og_q;
-    reg [15:0] wgt_base_q;
-    reg [7:0]  ox_q, oy_q;
-    reg [11:0] t_q;
-    reg [10:0] j_q;
-    reg [15:0] pix_base_q, row_start_q, iaddr_q, row_ptr_q, waddr_q;
-    reg [4:0]  pend_q;
-    reg [31:0] cyc_q, perf_q;
+    reg [OG_W-1:0]     og_q;
+    reg [WADDR_W-1:0]  wgt_base_q, waddr_q;
+    reg [7:0]          ox_q, oy_q;
+    reg [11:0]         t_q;
+    reg [10:0]         j_q;
+    reg [IADDR_W-1:0]  pix_base_q, row_start_q, iaddr_q, row_ptr_q;
+    reg [4:0]          pend_q;
+    reg [31:0]         cyc_q, perf_q;
 
     wire run       = (state_q == S_RUN);
-    wire can_issue = run & ((t_q != 12'd0) | (pend_q < FIFO_DEPTH));
+    wire can_issue = run & ((t_q != 12'd0) | (pend_q < FIFO_DEPTH[4:0]));
     wire t_first   = (t_q == 12'd0);
     wire t_last    = (t_q == tmax_q);
     wire pend_inc  = can_issue & t_first;
@@ -312,7 +316,7 @@ module nexa_npu_ctrl #(
     assign bias_rd_o    = (state_q == S_GRP);
     assign bias_raddr_o = og_q[BBUF_AW-1:0];
     assign st_start_o   = (state_q == S_GRP);
-    assign st_addr_o    = out_addr_q + ({26'd0, og_q} << LANES_LOG2);
+    assign st_addr_o    = out_addr_q + ({{(32-OG_W-LANES_LOG2){1'b0}}, og_q, {LANES_LOG2{1'b0}}});
     assign st_stride_o  = {8'd0, cout_q};
     assign shift_o      = quant_q[4:0];
     assign relu_o       = quant_q[8];
@@ -322,8 +326,10 @@ module nexa_npu_ctrl #(
     assign axi_clr_o    = start_ok & ~cfg_bad;
 
     //==========================================================================
-    // main FSM
+    // main FSM (control / config / status async-reset; datapath non-reset)
     //==========================================================================
+    wire [23:0] in_bytes_p3_w = in_bytes_q + 24'd3;
+
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
             state_q     <= S_IDLE;
@@ -339,13 +345,7 @@ module nexa_npu_ctrl #(
             quant_q     <= 32'd0;
             mstep_q     <= 2'd0;
             ld_kind_q   <= K_W;
-            ld_bank_q   <= 6'd0;
-            ld_row_q    <= 16'd0;
-            ld_bank_max_q <= 6'd0;
-            flush_q     <= 2'd0;
-            og_q        <= 6'd0;
             pend_q      <= 5'd0;
-            cyc_q       <= 32'd0;
             perf_q      <= 32'd0;
         end else begin
             // ---------------- register writes ----------------
@@ -366,22 +366,11 @@ module nexa_npu_ctrl #(
                 endcase
             end
 
-            if (busy_q) cyc_q <= cyc_q + 32'd1;
-
             // ---------------- result slot accounting ----------------
             // a slot is released when its word is popped from the FIFO, or
             // when the pool absorbed it without producing an output word
-            pend_q <= pend_q + {4'd0, pend_inc} - {4'd0, res_pop_i} - {4'd0, res_drop_i};
-
-            // ---------------- load write counters ----------------
-            if (ld_v_q) begin
-                if (ld_bank_q == ld_bank_max_q) begin
-                    ld_bank_q <= 6'd0;
-                    ld_row_q  <= ld_row_q + 16'd1;
-                end else begin
-                    ld_bank_q <= ld_bank_q + 6'd1;
-                end
-            end
+            if (state_q == S_GRP) pend_q <= 5'd0;
+            else                  pend_q <= pend_q + {4'd0, pend_inc} - {4'd0, res_pop_i} - {4'd0, res_drop_i};
 
             // ---------------- FSM ----------------
             case (state_q)
@@ -392,19 +381,7 @@ module nexa_npu_ctrl #(
                             err_q  <= 1'b1;
                         end else begin
                             busy_q  <= 1'b1;
-                            cyc_q   <= 32'd0;
-                            ow_m1_q <= w_q - (k1_q ? 8'd1 : 8'd3);
-                            oh_m1_q <= h_q - (k1_q ? 8'd1 : 8'd3);
-                            taps_q  <= k1_q ? {4'd0, cin_q}
-                                            : ({1'b0, cin_q, 3'b000} + {4'd0, cin_q});
-                            tmax_q  <= k1_q ? ({4'd0, cin_q} - 12'd1)
-                                            : ({1'b0, cin_q, 3'b000} + {4'd0, cin_q} - 12'd1);
-                            jmax_q  <= k1_q ? ({3'd0, cin_q} - 11'd1)
-                                            : ({2'd0, cin_q, 1'b0} + {3'd0, cin_q} - 11'd1);
-                            og_n_q  <= {1'b0, cout_q[7:LANES_LOG2]};
                             mstep_q <= 2'd0;
-                            og_q    <= 6'd0;
-                            wgt_base_q <= 16'd0;
                             state_q <= S_MUL_START;
                         end
                     end
@@ -414,11 +391,6 @@ module nexa_npu_ctrl #(
 
                 S_MUL_WAIT: begin
                     if (mul_done) begin
-                        case (mstep_q)
-                            2'd0: rowstride_q <= mul_p[15:0];
-                            2'd1: in_bytes_q  <= mul_p[23:0];
-                            default: wentries_q <= mul_p[16:0];
-                        endcase
                         if (mstep_q == 2'd2) state_q <= S_CHECK;
                         else begin
                             mstep_q <= mstep_q + 2'd1;
@@ -428,8 +400,6 @@ module nexa_npu_ctrl #(
                 end
 
                 S_CHECK: begin
-                    in_words_q <= (in_bytes_q[16:0] + 17'd3) >> 2;
-                    w_words_q  <= wentries_q << (LANES_LOG2 - 2);
                     if ((in_bytes_q > IBUF_BYTES) || (wentries_q > WBUF_ENTRIES)) begin
                         err_q   <= 1'b1;
                         state_q <= S_FIN;
@@ -439,27 +409,18 @@ module nexa_npu_ctrl #(
                     end
                 end
 
-                S_LD_START: begin
-                    ld_bank_q <= 6'd0;
-                    ld_row_q  <= 16'd0;
-                    case (ld_kind_q)
-                        K_W:     ld_bank_max_q <= NB - 1;
-                        K_B:     ld_bank_max_q <= LANES - 1;
-                        default: ld_bank_max_q <= 6'd0;
-                    endcase
-                    state_q <= S_LD_WAIT;
-                end
+                S_LD_START: state_q <= S_LD_WAIT;
 
                 S_LD_WAIT: begin
-                    if (rd_done_i) begin
-                        flush_q <= 2'd2;
-                        state_q <= S_LD_FLUSH;
-                    end
+                    if (rd_done_i) state_q <= S_LD_FLUSH;
                 end
 
+                // 1 cycle for registered ld_v_q write of the final word to commit to RAM
                 S_LD_FLUSH: begin
-                    if (flush_q != 2'd0) flush_q <= flush_q - 2'd1;
-                    else begin
+                    if (axi_err_i) begin
+                        err_q   <= 1'b1;
+                        state_q <= S_FIN;
+                    end else begin
                         case (ld_kind_q)
                             K_W: begin ld_kind_q <= K_B; state_q <= S_LD_START; end
                             K_B: begin ld_kind_q <= K_I; state_q <= S_LD_START; end
@@ -468,56 +429,11 @@ module nexa_npu_ctrl #(
                     end
                 end
 
-                S_GRP: begin                      // bias read + store start are pulsed here
-                    ox_q        <= 8'd0;
-                    oy_q        <= 8'd0;
-                    t_q         <= 12'd0;
-                    j_q         <= 11'd0;
-                    pix_base_q  <= 16'd0;
-                    row_start_q <= 16'd0;
-                    iaddr_q     <= 16'd0;
-                    row_ptr_q   <= 16'd0;
-                    waddr_q     <= wgt_base_q;
-                    pend_q      <= 5'd0;
-                    state_q     <= S_RUN;
-                end
+                S_GRP: state_q <= S_RUN;
 
                 S_RUN: begin
-                    if (can_issue) begin
-                        if (t_last) begin
-                            t_q     <= 12'd0;
-                            j_q     <= 11'd0;
-                            waddr_q <= wgt_base_q;
-                            if (ox_q == ow_m1_q) begin
-                                ox_q <= 8'd0;
-                                if (oy_q == oh_m1_q) begin
-                                    state_q <= S_DRAIN;
-                                end else begin
-                                    oy_q        <= oy_q + 8'd1;
-                                    row_start_q <= row_start_q + rowstride_q;
-                                    pix_base_q  <= row_start_q + rowstride_q;
-                                    iaddr_q     <= row_start_q + rowstride_q;
-                                    row_ptr_q   <= row_start_q + rowstride_q;
-                                end
-                            end else begin
-                                ox_q       <= ox_q + 8'd1;
-                                pix_base_q <= pix_base_q + {8'd0, cin_q};
-                                iaddr_q    <= pix_base_q + {8'd0, cin_q};
-                                row_ptr_q  <= pix_base_q + {8'd0, cin_q};
-                            end
-                        end else begin
-                            t_q     <= t_q + 12'd1;
-                            waddr_q <= waddr_q + 16'd1;
-                            if (j_q == jmax_q) begin
-                                j_q       <= 11'd0;
-                                row_ptr_q <= row_ptr_q + rowstride_q;
-                                iaddr_q   <= row_ptr_q + rowstride_q;
-                            end else begin
-                                j_q       <= j_q + 11'd1;
-                                iaddr_q   <= iaddr_q + 16'd1;
-                            end
-                        end
-                    end
+                    if (can_issue && t_last && (ox_q == ow_m1_q) && (oy_q == oh_m1_q))
+                        state_q <= S_DRAIN;
                 end
 
                 S_DRAIN: begin
@@ -525,12 +441,8 @@ module nexa_npu_ctrl #(
                 end
 
                 S_NEXTG: begin
-                    if ((og_q + 6'd1) >= og_n_q) state_q <= S_FIN;
-                    else begin
-                        og_q       <= og_q + 6'd1;
-                        wgt_base_q <= wgt_base_q + {4'd0, taps_q};
-                        state_q    <= S_GRP;
-                    end
+                    if ((og_q + {{(OG_W-1){1'b0}}, 1'b1}) >= og_n_q) state_q <= S_FIN;
+                    else                                             state_q <= S_GRP;
                 end
 
                 S_FIN: begin
@@ -544,6 +456,120 @@ module nexa_npu_ctrl #(
                 default: state_q <= S_IDLE;
             endcase
         end
+    end
+
+    always @(posedge clk) begin
+        if (busy_q) cyc_q <= cyc_q + 32'd1;
+
+        if (ld_v_q) begin
+            if (ld_bank_q == ld_bank_max_q) begin
+                ld_bank_q <= 6'd0;
+                ld_row_q  <= ld_row_q + {{(LDROW_W-1){1'b0}}, 1'b1};
+            end else begin
+                ld_bank_q <= ld_bank_q + 6'd1;
+            end
+        end
+
+        case (state_q)
+            S_IDLE: begin
+                if (start_ok && !cfg_bad) begin
+                    cyc_q      <= 32'd0;
+                    ow_m1_q    <= w_q - (k1_q ? 8'd1 : 8'd3);
+                    oh_m1_q    <= h_q - (k1_q ? 8'd1 : 8'd3);
+                    taps_q     <= k1_q ? {4'd0, cin_q}
+                                       : ({1'b0, cin_q, 3'b000} + {4'd0, cin_q});
+                    tmax_q     <= k1_q ? ({4'd0, cin_q} - 12'd1)
+                                       : ({1'b0, cin_q, 3'b000} + {4'd0, cin_q} - 12'd1);
+                    jmax_q     <= k1_q ? ({3'd0, cin_q} - 11'd1)
+                                       : ({2'd0, cin_q, 1'b0} + {3'd0, cin_q} - 11'd1);
+                    og_n_q     <= {{(OG_W-(8-LANES_LOG2)){1'b0}}, cout_q[7:LANES_LOG2]};
+                    og_q       <= {OG_W{1'b0}};
+                    wgt_base_q <= {WADDR_W{1'b0}};
+                end
+            end
+
+            S_MUL_WAIT: begin
+                if (mul_done) begin
+                    case (mstep_q)
+                        2'd0:    rowstride_q <= mul_p[15:0];
+                        2'd1:    in_bytes_q  <= mul_p[23:0];
+                        default: wentries_q  <= mul_p[16:0];
+                    endcase
+                end
+            end
+
+            S_CHECK: begin
+                in_words_q <= in_bytes_p3_w[RD_W+1:2];
+                w_words_q  <= {{(RD_W-17){1'b0}}, wentries_q} << (LANES_LOG2 - 2);
+            end
+
+            S_LD_START: begin
+                ld_bank_q <= 6'd0;
+                ld_row_q  <= {LDROW_W{1'b0}};
+                case (ld_kind_q)
+                    K_W:     ld_bank_max_q <= NB[5:0] - 6'd1;
+                    K_B:     ld_bank_max_q <= LANES[5:0] - 6'd1;
+                    default: ld_bank_max_q <= 6'd0;
+                endcase
+            end
+
+            S_GRP: begin
+                ox_q        <= 8'd0;
+                oy_q        <= 8'd0;
+                t_q         <= 12'd0;
+                j_q         <= 11'd0;
+                pix_base_q  <= {IADDR_W{1'b0}};
+                row_start_q <= {IADDR_W{1'b0}};
+                iaddr_q     <= {IADDR_W{1'b0}};
+                row_ptr_q   <= {IADDR_W{1'b0}};
+                waddr_q     <= wgt_base_q;
+            end
+
+            S_RUN: begin
+                if (can_issue) begin
+                    if (t_last) begin
+                        t_q     <= 12'd0;
+                        j_q     <= 11'd0;
+                        waddr_q <= wgt_base_q;
+                        if (ox_q == ow_m1_q) begin
+                            ox_q <= 8'd0;
+                            if (oy_q != oh_m1_q) begin
+                                oy_q        <= oy_q + 8'd1;
+                                row_start_q <= row_start_q + {{(IADDR_W-16){1'b0}}, rowstride_q};
+                                pix_base_q  <= row_start_q + {{(IADDR_W-16){1'b0}}, rowstride_q};
+                                iaddr_q     <= row_start_q + {{(IADDR_W-16){1'b0}}, rowstride_q};
+                                row_ptr_q   <= row_start_q + {{(IADDR_W-16){1'b0}}, rowstride_q};
+                            end
+                        end else begin
+                            ox_q       <= ox_q + 8'd1;
+                            pix_base_q <= pix_base_q + {{(IADDR_W-8){1'b0}}, cin_q};
+                            iaddr_q    <= pix_base_q + {{(IADDR_W-8){1'b0}}, cin_q};
+                            row_ptr_q  <= pix_base_q + {{(IADDR_W-8){1'b0}}, cin_q};
+                        end
+                    end else begin
+                        t_q     <= t_q + 12'd1;
+                        waddr_q <= waddr_q + {{(WADDR_W-1){1'b0}}, 1'b1};
+                        if (j_q == jmax_q) begin
+                            j_q       <= 11'd0;
+                            row_ptr_q <= row_ptr_q + {{(IADDR_W-16){1'b0}}, rowstride_q};
+                            iaddr_q   <= row_ptr_q + {{(IADDR_W-16){1'b0}}, rowstride_q};
+                        end else begin
+                            j_q     <= j_q + 11'd1;
+                            iaddr_q <= iaddr_q + {{(IADDR_W-1){1'b0}}, 1'b1};
+                        end
+                    end
+                end
+            end
+
+            S_NEXTG: begin
+                if ((og_q + {{(OG_W-1){1'b0}}, 1'b1}) < og_n_q) begin
+                    og_q       <= og_q + {{(OG_W-1){1'b0}}, 1'b1};
+                    wgt_base_q <= wgt_base_q + {{(WADDR_W-12){1'b0}}, taps_q};
+                end
+            end
+
+            default: ;
+        endcase
     end
 
     //==========================================================================

@@ -11,7 +11,7 @@
 //                Pad-neutral: separate rxd_i / txd_o, no inout.
 //  Clock/Reset : clk / rst_n (async assert, active-low). Single clock domain;
 //                rxd_i and cts_n_i are asynchronous and synchronised inside.
-//  Version     : 1.0
+//  Version     : 1.1
 //  Notes       : Register map (word offsets, 32-bit, byte strobes honoured):
 //                0x00 DATA       W  [7:0] push TX FIFO (full: dropped, TX_OVF)
 //                                R  [7:0] pop RX FIFO, [8] PE, [9] FE,
@@ -47,6 +47,8 @@
 //                                read for that long.
 //                0x30 CAP        RO [0] flow control  [1] majority sampling
 //                                   [15:8] FIFO_ADDR_W  [31:16] 0x5541 ("UA")
+//                0x34 VERSION    RO [31:24] major  [23:16] minor  [15:0] 0
+//                                (firmware reads it to know which features exist)
 //                Write to RO or access to an unmapped offset -> PSLVERR.
 //                Reset state is SAFE: TX / RX disabled, pins idle (TXD high,
 //                RTS not asserted when RTS_EN is set), no interrupts.
@@ -88,7 +90,11 @@ module nexa_apb_uart #(
     output wire         rts_n_o,         // active low
 
     // interrupt -> PLIC
-    output wire         irq_o
+    output wire         irq_o,
+
+    // DMA request hooks (level, registered). Leave open until a DMA uses them.
+    output wire         dma_rx_req_o,    // RX level >= RX_TRIG (data to read)
+    output wire         dma_tx_req_o     // TX_EN and TX level <= TX_TRIG (room to write)
 );
 
 `ifndef SYNTHESIS
@@ -103,6 +109,7 @@ module nexa_apb_uart #(
     localparam RTS_LIM = (DEPTH > RTS_MARGIN) ? (DEPTH - RTS_MARGIN) : 1;
     localparam RXF_W   = 11;             // {brk, fe, pe, data[7:0]}
     localparam [7:0] CAP_FW = FIFO_ADDR_W;
+    localparam [31:0] IP_VERSION = {8'd1, 8'd1, 16'd0};   // major 1, minor 1
 
     //--------------------------------------------------------------------------
     // APB front-end
@@ -139,7 +146,8 @@ module nexa_apb_uart #(
                      A_FIFO_LVL   = 10'h009,
                      A_CMD        = 10'h00A,
                      A_RX_TMO     = 10'h00B,
-                     A_CAP        = 10'h00C;
+                     A_CAP        = 10'h00C,
+                     A_VERSION    = 10'h00D;
 
     // interrupt bit positions
     localparam I_RX_THR = 0, I_TX_THR = 1, I_RX_TMO = 2, I_OVR = 3,
@@ -279,7 +287,7 @@ module nexa_apb_uart #(
     wire        txf_valid;
 
     assign tx_empty = ~txf_valid;
-    assign tx_full  = (tx_lvl == DEPTH);
+    assign tx_full  = tx_lvl[FIFO_ADDR_W];     // count never exceeds DEPTH: MSB = full
 
     nexa_sync_fifo #(.DATA_W(8), .ADDR_W(FIFO_ADDR_W)) u_txf (
         .clk(clk), .rst_n(rst_n),
@@ -335,7 +343,7 @@ module nexa_apb_uart #(
     );
 
     assign rx_empty = ~rxf_valid;
-    assign rx_full  = (rx_lvl == DEPTH);
+    assign rx_full  = rx_lvl[FIFO_ADDR_W];     // count never exceeds DEPTH: MSB = full
 
     wire rx_push = rx_valid & ~rx_full & ~rx_flush_q;
     wire rx_pop  = rd_data & ~rx_empty;
@@ -353,8 +361,8 @@ module nexa_apb_uart #(
     //--------------------------------------------------------------------------
     wire cmd_tx_flush = wr_cmd & wd_m[0];
     wire cmd_rx_flush = wr_cmd & wd_m[1];
-    wire tx_cnt_zero  = (tx_lvl == {(FIFO_ADDR_W+1){1'b0}});
-    wire rx_cnt_zero  = (rx_lvl == {(FIFO_ADDR_W+1){1'b0}});
+    wire tx_cnt_zero  = tx_empty;
+    wire rx_cnt_zero  = rx_empty;
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
@@ -456,6 +464,21 @@ module nexa_apb_uart #(
     end
     assign irq_o = irq_q;
 
+    // DMA request hooks: same level conditions as the threshold interrupts,
+    // but not masked by INT_EN, and registered (glitch-free).
+    reg dma_rx_q, dma_tx_q;
+    always @(posedge clk or negedge rst_n) begin
+        if (!rst_n) begin
+            dma_rx_q <= 1'b0;
+            dma_tx_q <= 1'b0;
+        end else begin
+            dma_rx_q <= rx_thr_lvl;
+            dma_tx_q <= tx_thr_lvl & tx_en & ~tx_full;
+        end
+    end
+    assign dma_rx_req_o = dma_rx_q;
+    assign dma_tx_req_o = dma_tx_q;
+
     //--------------------------------------------------------------------------
     // Read mux (combinational in reg_addr / reg_pwrite and live state)
     //--------------------------------------------------------------------------
@@ -484,8 +507,32 @@ module nexa_apb_uart #(
             A_CMD:        begin reg_rdata = 32'd0;                            end
             A_RX_TMO:     begin reg_rdata = tmo_x;                            end
             A_CAP:        begin reg_rdata = cap_rd;     reg_err = reg_pwrite; end
+            A_VERSION:    begin reg_rdata = IP_VERSION; reg_err = reg_pwrite; end
             default:      begin reg_rdata = 32'd0;      reg_err = 1'b1;       end
         endcase
     end
+
+`ifdef FORMAL
+    // ------------------------------------------------------------------------
+    // Invariants for the formal proof (formal/f_top.v). Not seen by simulation
+    // or synthesis.
+    // ------------------------------------------------------------------------
+    always @* begin
+        // FIFO level never exceeds the depth
+        assert (!(tx_lvl[FIFO_ADDR_W] && (tx_lvl[FIFO_ADDR_W-1:0] != 0)));
+        assert (!(rx_lvl[FIFO_ADDR_W] && (rx_lvl[FIFO_ADDR_W-1:0] != 0)));
+        // the cheap "full" flag (MSB of the level) is the same as level == DEPTH
+        assert (tx_full == (tx_lvl == DEPTH));
+        assert (rx_full == (rx_lvl == DEPTH));
+        // never push into a full FIFO
+        assert (!(tx_push && tx_full));
+        assert (!(rx_push && rx_full));
+        // "empty" (valid low) is the same as level == 0 (used by the flush logic)
+        assert (tx_empty == (tx_lvl == 0));
+        assert (rx_empty == (rx_lvl == 0));
+        // APB never inserts wait states
+        assert (pready);
+    end
+`endif
 
 endmodule

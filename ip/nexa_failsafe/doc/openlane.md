@@ -43,13 +43,15 @@ For OpenLane 1 copy/point the design directory to `ip/nexa_failsafe/openlane/` (
 | pins | ~120 | well within the perimeter of a ~200 x 200 um die (rough estimate) |
 
 Estimated size: ~290 flops with the default macro configuration (`TICK_EXT=1`, no
-window, no auto-disarm). Flop count is a hand estimate from the RTL; check the Yosys `stat`.
+window, no auto-disarm); ~180 with all lean options (see README). Flop count is a hand estimate from the RTL; check the Yosys `stat`.
 
 ## Configuration choices for the hardened block (edit `nexa_failsafe_macro.v`)
 | parameter | macro default | effect |
 |---|---|---|
 | `TICK_EXT` | 1 | needs a tick on `tick_i` (nexa_apb_timer `tc_o[ch]`, periodic); 0 = self-contained |
 | `HAS_WIN`, `HAS_AUTODIS` | 0 | remove window / auto-disarm logic |
+| `HAS_DIAG`, `FIXED_LATCH`, `HAS_T2`, `TICK_FIXED` | 1, 0, 1, 0 | lean options: -~21, -NUM_SRC, -CNT_W, -TICK_W flops (see README) |
+| `HB_SHARED` | 0 | 1 = one heartbeat timeout register for all sources (-(NUM_HB-1)*HB_W flops) |
 | `APB_LIGHT` | 0 | 1 removes 33 flops but makes PRDATA combinational: only if the SoC APB path has margin |
 | `NUM_HB`, `NUM_FLT`, `NUM_PREARM` | 3, 4, 4 | pins and flops scale with them |
 | `CNT_W`, `HB_W`, `DEB_W` | 16, 12, 5 | counter widths |

@@ -161,7 +161,7 @@ module tb_nexa_failsafe_bus;
         bus_read(slot_addr(S_FS,  12'hF00));  check("FS CAP",     rd, 32'h4653_0403);  check("FS rdy",  rdy, 1);
         bus_read(slot_addr(S_TMR, 12'hF04));  check("TIMER CAP",  rd, 32'h544D_2004);
         bus_read(slot_addr(S_TMR, 12'hF08));  check("TIMER CAP2", rd, 32'h0000_0020);
-        bus_read(slot_addr(S_FS,  12'hF08));  check("FS VERSION", rd, 32'h0001_0200);
+        bus_read(slot_addr(S_FS,  12'hF08));  check("FS VERSION", rd, 32'h0001_0300);
 
         $display("[TEST 2] write/readback, no cross-talk");
         bus_write(slot_addr(S_TMR, 12'h008), 32'h0000_0055);       // timer ch0 PRESCALER

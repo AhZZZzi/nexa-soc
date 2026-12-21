@@ -7,8 +7,9 @@
 //                Prints "TB RESULT: PASS" or "TB RESULT: FAIL".
 //  DUTs        : A  small config (2 HB, 2 FLT, 2 pre-arm, CNT_W=8, tick = 4 clk)
 //                B  maximum config (16 HB, 14 FLT, IN_SYNC=2, CNT_W=16)
+//                D  leanest config (HAS_DIAG=0, FIXED_LATCH=1, HAS_T2=0, TICK_FIXED=1)
 //                C  stripped config (no window, no auto-disarm, external tick,
-//                   APB_LIGHT = 1: combinational PRDATA, no regif)
+//                   APB_LIGHT = 1: combinational PRDATA, no regif, HB_SHARED = 1)
 //  Tests       : 1   reset state, CAP / CAP2 / VERSION, reset values
 //                2   watchdog: stage 1, stage 2, reset request, cause, kick keys
 //                3   windowed watchdog (early kick rejected, valid kick)
@@ -28,6 +29,8 @@
 //                15  watchdog halt (HALT_EN on / off)
 //                16  DUT C: WDT_EXP_KILL = 0, stage 2 follows the source action
 //                17  IRQ_STAT bits ARM_CHG / ARM_REJ, IRQ_EN masking
+//                18  DUT D: leanest config (no diagnostics/IRQ, fixed latch, no T2,
+//                    fixed tick divider): removed registers read 0, behaviour holds
 //------------------------------------------------------------------------------
 `timescale 1ns/1ps
 
@@ -50,13 +53,18 @@ module tb_nexa_failsafe;
     wire psel_a = psel & (tgt == 2'd0);
     wire psel_b = psel & (tgt == 2'd1);
     wire psel_c = psel & (tgt == 2'd2);
+    wire psel_d = psel & (tgt == 2'd3);
 
-    wire [31:0] prdata_a, prdata_b, prdata_c;
-    wire        pready_a, pready_b, pready_c, pslverr_a, pslverr_b, pslverr_c;
+    wire [31:0] prdata_a, prdata_b, prdata_c, prdata_d;
+    wire        pready_a, pready_b, pready_c, pready_d;
+    wire        pslverr_a, pslverr_b, pslverr_c, pslverr_d;
 
-    wire [31:0] prdata  = (tgt == 2'd1) ? prdata_b  : (tgt == 2'd2) ? prdata_c  : prdata_a;
-    wire        pready  = (tgt == 2'd1) ? pready_b  : (tgt == 2'd2) ? pready_c  : pready_a;
-    wire        pslverr = (tgt == 2'd1) ? pslverr_b : (tgt == 2'd2) ? pslverr_c : pslverr_a;
+    wire [31:0] prdata  = (tgt == 2'd1) ? prdata_b  : (tgt == 2'd2) ? prdata_c  :
+                          (tgt == 2'd3) ? prdata_d  : prdata_a;
+    wire        pready  = (tgt == 2'd1) ? pready_b  : (tgt == 2'd2) ? pready_c  :
+                          (tgt == 2'd3) ? pready_d  : pready_a;
+    wire        pslverr = (tgt == 2'd1) ? pslverr_b : (tgt == 2'd2) ? pslverr_c :
+                          (tgt == 2'd3) ? pslverr_d : pslverr_a;
 
     //--------------------------------------------------------------------------
     // DUT A
@@ -132,7 +140,7 @@ module tb_nexa_failsafe;
     nexa_apb_failsafe #(
         .NUM_HB(2), .NUM_FLT(1), .NUM_PREARM(1),
         .CNT_W(8), .HB_W(8), .DEB_W(4), .TICK_W(8),
-        .TICK_EXT(1), .HAS_WIN(0), .HAS_AUTODIS(0), .APB_LIGHT(1),
+        .TICK_EXT(1), .HAS_WIN(0), .HAS_AUTODIS(0), .APB_LIGHT(1), .HB_SHARED(1),
         .RST_HOLD(2), .WDT_EXP_KILL(0), .TICK_DIV_RST(0),
         .HB_TMO_RST(50), .WDT_T1_RST(20), .WDT_T2_RST(10)
     ) dut_c (
@@ -150,6 +158,33 @@ module tb_nexa_failsafe;
     );
 
     //--------------------------------------------------------------------------
+    // DUT D (leanest: no diagnostics/IRQ, fixed latch, no T2, fixed tick divider)
+    //--------------------------------------------------------------------------
+    reg        alive_d = 1'b0, flt_d = 1'b0, prearm_d = 1'b0;
+    wire       armed_d, motor_d, fs_active_d, fs_kill_d, wdt_rst_d, irq_d, tick_o_d;
+    wire [1:0] arm_state_d, fs_action_d;
+
+    nexa_apb_failsafe #(
+        .NUM_HB(1), .NUM_FLT(1), .NUM_PREARM(1),
+        .CNT_W(8), .HB_W(8), .DEB_W(4), .TICK_W(8),
+        .TICK_FIXED(1), .TICK_DIV_RST(3),
+        .HAS_WIN(0), .HAS_AUTODIS(0), .HAS_DIAG(0), .FIXED_LATCH(1), .HAS_T2(0),
+        .RST_HOLD(2), .HB_TMO_RST(50), .WDT_T1_RST(10), .WDT_T2_RST(2)
+    ) dut_d (
+        .clk(clk), .rst_n(rst_n), .por_n(por_n),
+        .psel(psel_d), .penable(penable), .pwrite(pwrite), .paddr(paddr),
+        .pwdata(pwdata), .pstrb(pstrb),
+        .prdata(prdata_d), .pready(pready_d), .pslverr(pslverr_d),
+        .tick_i(1'b0), .tick_o(tick_o_d),
+        .alive_i(alive_d), .flt_i(flt_d), .prearm_i(prearm_d),
+        .rc_arm_i(1'b0), .thr_low_i(1'b1),
+        .wdt_halt_i(1'b0), .wdt_kick_i(1'b0),
+        .armed_o(armed_d), .motor_en_o(motor_d), .arm_state_o(arm_state_d),
+        .fs_action_o(fs_action_d), .fs_active_o(fs_active_d), .fs_kill_o(fs_kill_d),
+        .wdt_rst_req_o(wdt_rst_d), .irq_o(irq_d)
+    );
+
+    //--------------------------------------------------------------------------
     // Bookkeeping, monitors, heartbeat generator
     //--------------------------------------------------------------------------
     integer    err_cnt = 0;
@@ -159,7 +194,6 @@ module tb_nexa_failsafe;
     reg        err;
     reg        rst_seen = 1'b0;
     reg        rst_seen_c = 1'b0;
-    reg [31:0] snap;
 
     integer tick_cnt = 0;
     always @(posedge clk) if (tick_o_a) tick_cnt = tick_cnt + 1;
@@ -174,7 +208,8 @@ module tb_nexa_failsafe;
         if (rst_n && ((^{armed_a, motor_a, arm_state_a, fs_action_a, fs_active_a,
                          fs_kill_a, wdt_rst_a, irq_a, pslverr_a,
                          armed_b, motor_b, fs_action_b, irq_b, pslverr_b,
-                         armed_c, motor_c, fs_action_c, irq_c, pslverr_c}) === 1'bx)) begin
+                         armed_c, motor_c, fs_action_c, irq_c, pslverr_c,
+                         armed_d, motor_d, fs_action_d, irq_d, pslverr_d}) === 1'bx)) begin
             err_cnt = err_cnt + 1;
             $display("[%0t] FAIL MON X detected on outputs", $time);
         end
@@ -208,6 +243,21 @@ module tb_nexa_failsafe;
         end else begin
             hb1_div  <= 0;
             alive_a[1] <= 1'b0;
+        end
+    end
+
+    // heartbeat source of DUT D: one alive pulse every 10 clocks while hbd_run = 1
+    reg     hbd_run = 1'b0;
+    integer hbd_div = 0;
+    integer tick_cnt_d = 0;
+    always @(posedge clk) begin
+        if (tick_o_d) tick_cnt_d = tick_cnt_d + 1;
+        if (hbd_run) begin
+            hbd_div  <= (hbd_div == 9) ? 0 : hbd_div + 1;
+            alive_d  <= (hbd_div == 0);
+        end else begin
+            hbd_div  <= 0;
+            alive_d  <= 1'b0;
         end
     end
 
@@ -311,11 +361,21 @@ module tb_nexa_failsafe;
         end
     endtask
 
+    task wait_fs_d(input [1:0] exp, input integer maxn);
+        integer k;
+        begin
+            k = 0;
+            while (fs_action_d !== exp && k < maxn) begin @(posedge clk); k = k + 1; end
+            check("fs_action_o (DUT D)", fs_action_d, exp);
+        end
+    endtask
+
     // system reset (por_n stays high): rc_lvl is the RC switch level during reset
     task do_reset(input rc_lvl);
         begin
             hb0_run = 1'b0;
             hb1_run = 1'b0;
+            hbd_run = 1'b0;
             rc_a    = rc_lvl;
             rst_n   = 1'b0;
             repeat (3) @(posedge clk);
@@ -369,8 +429,8 @@ module tb_nexa_failsafe;
         check("wdt_rst",    wdt_rst_a,    0);
         apb_read(12'hF00);  check("CAP",     rd, 32'h4653_0202);
         apb_read(12'hF04);  check("CAP2",    rd, 32'h0802_0408);
-        apb_read(12'hF08);  check("VERSION", rd, 32'h0001_0200);
-        apb_read(12'hF0C);  check("CAP3",    rd, 32'h0000_0308);
+        apb_read(12'hF08);  check("VERSION", rd, 32'h0001_0300);
+        apb_read(12'hF0C);  check("CAP3",    rd, 32'h0000_A308);
         tick_cnt = 0;  wait_clk(40);
         check("A tick_o ~10 pulses / 40 clk", (tick_cnt >= 9 && tick_cnt <= 11), 1);
         apb_read(A_CTRL);   check("CTRL",    rd, 32'h0000_000C);
@@ -658,7 +718,7 @@ module tb_nexa_failsafe;
         tgt = 1'b1;
         apb_read(12'hF00);  check("B CAP",  rd, 32'h4653_0E10);
         apb_read(12'hF04);  check("B CAP2", rd, 32'h1804_0810);
-        apb_read(12'hF0C);  check("B CAP3", rd, 32'h0000_0310);
+        apb_read(12'hF0C);  check("B CAP3", rd, 32'h0000_A310);
         apb_write(A_ACT0, 32'hFFFF_FFFF, 4'hF);
         apb_write(A_ACT1, 32'hFFFF_FFFF, 4'hF);
         apb_read(A_ACT0);   check("B ACT0", rd, 32'hFFFF_FFFF);
@@ -676,7 +736,7 @@ module tb_nexa_failsafe;
         //======================================================================
         begin_test(12, "DUT C: stripped config, external tick");
         tgt = 2'd2;
-        apb_read(12'hF0C);  check("C CAP3", rd, 32'h0000_0C08);
+        apb_read(12'hF0C);  check("C CAP3", rd, 32'h0000_BC08);
         apb_write(A_TICK, 32'h55, 4'hF);  check("C TICK_DIV write ignored, no error", err, 0);
         apb_read(A_TICK);   check("C TICK_DIV reads 0", rd, 0);
         apb_write(A_WWIN, 32'h5, 4'hF);   check("C WDT_WIN write ignored, no error", err, 0);
@@ -691,6 +751,8 @@ module tb_nexa_failsafe;
         while (fs_action_c !== 2'd1 && n < 100) begin @(posedge clk); n = n + 1; end
         check("C HOLD driven by external tick", fs_action_c, 1);
         check("C HOLD not before ~5 ticks", (n >= 8), 1);
+        apb_write(12'h104, 32'd9, 4'hF);                  // HB_SHARED: HB1 aliases HB0
+        apb_read(A_HB0);    check("C shared heartbeat timeout aliases", rd, 32'd9);
         tgt = 2'd0;
 
         //======================================================================
@@ -834,6 +896,56 @@ module tb_nexa_failsafe;
         prearm_a = 2'b11;
         wait_clk(4);
         check("irq cleared", irq_a, 0);
+
+        //======================================================================
+        begin_test(18, "DUT D: leanest configuration");
+        do_reset(1'b0);
+        tgt = 2'd3;
+        apb_read(12'hF0C);  check("D CAP3", rd, 32'h0001_4008);
+        apb_write(A_TICK, 32'h55, 4'hF);   check("D TICK_DIV write ignored, no error", err, 0);
+        apb_read(A_TICK);   check("D TICK_DIV reads 0", rd, 0);
+        tick_cnt_d = 0;  wait_clk(40);
+        check("D fixed divider ~10 ticks / 40 clk", (tick_cnt_d >= 9 && tick_cnt_d <= 11), 1);
+        apb_write(A_IEN, 32'h3F, 4'hF);    check("D IRQ_EN write ignored, no error", err, 0);
+        apb_read(A_IEN);    check("D IRQ_EN reads 0", rd, 0);
+        apb_read(A_ISTAT);  check("D IRQ_STAT reads 0", rd, 0);
+        apb_read(A_AFAIL);  check("D ARM_FAIL reads 0", rd, 0);
+        apb_write(A_WKICK, 32'h1234_5678, 4'hF);                 // wrong key: no flag kept
+        wait_clk(3);
+        apb_read(A_WSTAT);  check("D BAD_KICK flag absent", rd, 0);
+        apb_write(A_WT2, 32'h55, 4'hF);    check("D WDT_T2 write ignored, no error", err, 0);
+        apb_read(A_WT2);    check("D WDT_T2 reads 0", rd, 0);
+        apb_read(A_SLAT);   check("D SRC_LATCH reads all ones", rd, 32'h7);
+        apb_write(A_SLAT, 32'h0, 4'hF);
+        apb_read(A_SLAT);   check("D SRC_LATCH write ignored", rd, 32'h7);
+
+        // heartbeat: sources are always latched
+        apb_write(A_HB0, 32'd5, 4'hF);
+        apb_write(A_ACT0, 32'h1, 4'hF);
+        apb_write(A_SEN, 32'h1, 4'hF);
+        hbd_run = 1'b1;
+        apb_write(A_CTRL, 32'hD, 4'hF);
+        wait_clk(60);
+        check("D no action while link alive", fs_action_d, 0);
+        hbd_run = 1'b0;
+        wait_fs_d(2'd1, 80);
+        hbd_run = 1'b1;
+        wait_clk(30);
+        check("D latched HOLD stays after the link returns", fs_action_d, 1);
+        apb_write(A_SSTAT, 32'h1, 4'hF);
+        wait_fs_d(2'd0, 20);
+
+        // watchdog: stage 2 lasts as long as stage 1 (T1 = 10 ticks = 40 clk)
+        apb_write(A_WCTRL, 32'h3, 4'hF);
+        wait_clk(60);
+        apb_read(A_WSTAT);  check("D stage 1 at ~60 clk (T2 = T1, not the reset T2)", rd[1:0], 1);
+        rd = 0; n = 0;
+        while (rd[1:0] != 2'd2 && n < 60) begin apb_read(A_WSTAT); n = n + 1; end
+        check("D stage 2 reached", rd[1:0], 2);
+        apb_write(A_WKICK, KEY_KICK, 4'hF);
+        apb_write(A_WCTRL, 32'h0, 4'hF);
+        check("D irq_o never raised", irq_d, 0);
+        tgt = 2'd0;
 
         //======================================================================
         wait_clk(5);

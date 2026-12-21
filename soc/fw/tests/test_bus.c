@@ -75,7 +75,7 @@ int main(void)
     /* 6 deliberate error accesses; software cannot see them,
        bus_err_o pulses 4 times (testbench counts, LEDR[7] latches). */
     SYS_ID = 0;                          /* SLVERR: write to RO register     */
-    (void)REG32(APB_BASE + 0xF000u);     /* SLVERR: unpopulated APB slot 15  */
+    (void)REG32(APB_BASE + 0x1F000u);    /* SLVERR: unpopulated APB slot 31  */
     (void)REG32(0x50000000u);            /* DECERR: unmapped AXI address     */
     REG32(ROM_PROBE) = 0;                /* SLVERR: write to Boot ROM        */
     (void)REG32(ROM_BASE + 0x4000u);     /* SLVERR: beyond the 16 KB ROM (used to alias) */

@@ -45,14 +45,15 @@ module tb_nexa_plic;
     wire psel_a = psel & (tgt == 2'd0);
     wire psel_b = psel & (tgt == 2'd1);
     wire psel_c = psel & (tgt == 2'd2);
+    wire psel_d = psel & (tgt == 2'd3);
 
-    wire [31:0] prdata_a, prdata_b, prdata_c;
-    wire        pready_a, pready_b, pready_c;
-    wire        pslverr_a, pslverr_b, pslverr_c;
+    wire [31:0] prdata_a, prdata_b, prdata_c, prdata_d;
+    wire        pready_a, pready_b, pready_c, pready_d;
+    wire        pslverr_a, pslverr_b, pslverr_c, pslverr_d;
 
-    wire [31:0] prdata  = (tgt == 2'd0) ? prdata_a  : (tgt == 2'd1) ? prdata_b  : prdata_c;
-    wire        pready  = (tgt == 2'd0) ? pready_a  : (tgt == 2'd1) ? pready_b  : pready_c;
-    wire        pslverr = (tgt == 2'd0) ? pslverr_a : (tgt == 2'd1) ? pslverr_b : pslverr_c;
+    wire [31:0] prdata  = (tgt == 2'd0) ? prdata_a  : (tgt == 2'd1) ? prdata_b  : (tgt == 2'd2) ? prdata_c  : prdata_d;
+    wire        pready  = (tgt == 2'd0) ? pready_a  : (tgt == 2'd1) ? pready_b  : (tgt == 2'd2) ? pready_c  : pready_d;
+    wire        pslverr = (tgt == 2'd0) ? pslverr_a : (tgt == 2'd1) ? pslverr_b : (tgt == 2'd2) ? pslverr_c : pslverr_d;
 
     //--------------------------------------------------------------------------
     // DUT A: 16 sources (IDs 1..16 -> irq_a_src[0..15]), 1 target, PRIO_W=3
@@ -94,6 +95,23 @@ module tb_nexa_plic;
         .pwdata(pwdata), .pstrb(pstrb),
         .prdata(prdata_c), .pready(pready_c), .pslverr(pslverr_c),
         .irq_src_i(irq_c_src), .eip_o(eip_c)
+    );
+
+    //--------------------------------------------------------------------------
+    // DUT D: 8 sources, 1 target, PRIO_W=3, SYNC_STAGES=0, HAS_EDGE_MODE=0, PIPE_ARB=1
+    //--------------------------------------------------------------------------
+    reg  [7:0]  irq_d_src = 8'd0;
+    wire        eip_d;
+
+    nexa_apb_plic #(
+        .NUM_SRC(8), .NUM_TGT(1), .PRIO_W(3),
+        .SYNC_STAGES(0), .HAS_EDGE_MODE(0), .PIPE_ARB(1)
+    ) dut_d (
+        .clk(clk), .rst_n(rst_n),
+        .psel(psel_d), .penable(penable), .pwrite(pwrite), .paddr(paddr),
+        .pwdata(pwdata), .pstrb(pstrb),
+        .prdata(prdata_d), .pready(pready_d), .pslverr(pslverr_d),
+        .irq_src_i(irq_d_src), .eip_o(eip_d)
     );
 
     //--------------------------------------------------------------------------
@@ -461,6 +479,27 @@ module tb_nexa_plic;
         apb_write(ie_addr(0, 0), 32'hFFFF_5555, 4'b0010); // byte 1 only
         apb_read(ie_addr(0, 0)); check("IE byte1 strobe", rd, 32'h0000_55AA);
         apb_write(ie_addr(0, 0), 0, 4'hF);
+
+        //======================================================================
+        begin_test(14, "PIPE_ARB=1 & HAS_EDGE_MODE=0 (DUT D)");
+        tgt = 3;
+        apb_read(12'hFF8); check("D CAP2", rd, 32'h0000_0002);
+        apb_write(12'h180, 32'hFF, 4'hF); check("D TRIG write PSLVERR when HAS_EDGE_MODE=0", err, 1);
+        apb_write(prio_addr(2), 3, 4'hF);
+        apb_write(prio_addr(6), 6, 4'hF);
+        apb_write(ie_addr(0, 0), 32'h0044, 4'hF); // IDs 2 and 6
+        @(posedge clk); #1 irq_d_src[1] = 1'b1; irq_d_src[5] = 1'b1;
+        wait_clk(4);
+        check("D piped EIP", eip_d, 1);
+        apb_read(cc_addr(0)); check("D piped claim ID=6", rd, 6);
+        @(posedge clk); #1 irq_d_src[5] = 1'b0;
+        apb_write(cc_addr(0), 6, 4'hF);
+        wait_clk(4);
+        apb_read(cc_addr(0)); check("D piped claim ID=2", rd, 2);
+        @(posedge clk); #1 irq_d_src[1] = 1'b0;
+        apb_write(cc_addr(0), 2, 4'hF);
+        wait_clk(4);
+        check("D piped EIP cleared", eip_d, 0);
 
         //======================================================================
         wait_clk(5);

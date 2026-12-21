@@ -1,0 +1,26 @@
+[tasks]
+prove
+cover
+
+[options]
+prove: mode prove
+prove: depth 8
+cover: mode cover
+cover: depth 40
+
+[engines]
+smtbmc yices
+
+[script]
+read -formal -DFORMAL nexa_uart_baud.v nexa_uart_tx.v nexa_uart_rx.v nexa_apb_uart.v nexa_cdc_sync.v nexa_sync_fifo.v nexa_apb_regif.v f_top.v
+prep -top f_top
+
+[files]
+../core/rtl/nexa_uart_baud.v
+../core/rtl/nexa_uart_tx.v
+../core/rtl/nexa_uart_rx.v
+../core/rtl/nexa_apb_uart.v
+../../nexa_common/rtl/nexa_cdc_sync.v
+../../nexa_common/rtl/nexa_sync_fifo.v
+../../nexa_bus/nexa_apb/rtl/nexa_apb_regif.v
+f_top.v

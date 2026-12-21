@@ -1,34 +1,53 @@
-# nexa_uart - UART IP (shared core + three ports)
+# nexa_uart - UART IP for NEXA-SoC (v1.1)
+
+Shared core + three ports (UART0 debug, UART1 MAVLink radio, UART-GPS) + a sub-system
+that plugs all of them into the SoC with one instance.
 
 ```
-ip/nexa_uart/
-  nexa_uart.f          whole IP (core + the three ports)
-  core/                shared logic, verified once: nexa_apb_uart, baud, tx, rx
-    rtl/ tb/ sim/ nexa_uart_core.f README.md   (register map: header of nexa_apb_uart.v)
-  uart0/               debug console (USB), APB slot 5   0x4000_5000
-  uart1/               MAVLink radio, RTS/CTS,  slot 6   0x4000_6000
-  gps/                 GPS module, RX-first,    slot 7   0x4000_7000
-    each: rtl/<wrapper>.v  tb/  sim/  <port>.f  README.md
+nexa_uart.f              whole IP (= ss/nexa_uart_ss.f)
+core/                    nexa_apb_uart, baud, tx, rx  + tb + sim      (logic lives here)
+uart0/  uart1/  gps/     thin wrappers: parameters + pins of one port + tb + sim
+ss/                      nexa_uart_ss: the 3 ports behind one APB-vector interface + tb
+regs/                    uart_regs.json (single source of the register map), gen_regs.py,
+                         check_regs.py (RTL and testbenches must agree with it)
+sw/nexa_uart_regs.h      generated C header for firmware (+ small init/putc/getc helpers)
+docs/nexa_uart_regs.md   generated register document
+formal/                  SymbiYosys proofs (TX, RX, top invariants, baud)
+verif/mutate.py          mutation campaign (checks that the tests can fail)
+pd/                      physical-design notes, SDC template, pd_check.py, pd_report.txt
 ```
 
-Each port folder is a thin wrapper around `core/` that only fixes parameters
-(FIFO depth, flow control, reset baud, reset enable bits) and exposes just the
-pins that port needs. The logic is in `core/`, so a bug is fixed in one place.
-
-| Port | Wrapper module | Pins | FIFO | Flow | Reset baud |
-|------|----------------|------|------|------|-----------|
+## Ports at a glance
+| Port | Wrapper | Pins | FIFO | Flow | Reset baud |
+|------|---------|------|------|------|-----------|
 | uart0 | `nexa_uart0_top` | rxd, txd | 8 | no | 115200, TX+RX on |
 | uart1 | `nexa_uart1_top` | rxd, txd, cts_n, rts_n | 64 | RTS/CTS | 57600, off |
 | gps | `nexa_uart_gps_top` | rxd, txd | 32 | no | 9600, RX on |
 
-Use only some ports: list `core/nexa_uart_core.f` plus the `.f` of the ports
-you want (see the comment in `nexa_uart.f`); the others are never compiled.
+Every wrapper also has `dma_rx_req_o` / `dma_tx_req_o` (level requests, leave open).
+Version register at 0x34 reads `0x0101_0000` (v1.1).
 
-Regression (from anywhere, prints `TB RESULT: PASS`):
+## Verification summary (what was actually run)
+* Simulation, all with a self-checking testbench: core 9691 checks (21 test groups),
+  uart0 50, uart1 136, gps 89, ss 1393; Icarus 11 and 12, QuestaSim (on the previous
+  revision, see the note below).
+* Formal: TX and RX properties proven unbounded, top invariants proven by k-induction,
+  baud proven exhaustively to a bounded depth. See `formal/README.md` for the limits.
+* Equivalence (Yosys `equiv`) of the v1.0 and v1.1 baud and TX modules; RX is not
+  equivalent by design (it now captures the frame format at the start bit).
+* Mutation testing: see `verif/README.md`.
+* Lint (Verilator): no errors. Synthesis (Yosys generic): no latch, one clock, one reset
+  (`pd/pd_report.txt`).
+* **Not done**: QuestaSim run of the v1.1 testbenches, gate-level simulation, a real
+  synthesis / STA / DFT / CDC run, code coverage.
 
-```
-ip/nexa_uart/core/sim/run_iverilog.sh
-ip/nexa_uart/uart0/sim/run_iverilog.sh
-ip/nexa_uart/uart1/sim/run_iverilog.sh
-ip/nexa_uart/gps/sim/run_iverilog.sh
-```
+## Changing the IP safely (checklist)
+1. Register change: edit `regs/uart_regs.json`, then `python3 regs/gen_regs.py` and
+   `python3 regs/check_regs.py`; update the RTL and the testbench constants.
+2. Run the four regressions: `core/sim`, `uart0/sim`, `uart1/sim`, `gps/sim`, `ss/sim`
+   (`run_iverilog.sh`).
+3. If the TX / RX / FIFO logic changed: re-run `formal/` (commands in `formal/README.md`).
+4. Add a test for the new behaviour, then run `python3 verif/mutate.py` to see whether the
+   tests would notice if it broke. Fix the survivors that are not equivalent.
+5. `python3 pd/pd_check.py <top> <filelist>` for each top, refresh `pd/pd_report.txt`.
+6. Bump `IP_VERSION` in `core/rtl/nexa_apb_uart.v` and `version` in the JSON.

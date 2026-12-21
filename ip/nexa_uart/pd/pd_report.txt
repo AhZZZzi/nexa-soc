@@ -1,0 +1,60 @@
+PD readiness: nexa_apb_uart  (ip/nexa_uart/core/nexa_uart_core.f) 
+  [PASS] 1 no latches                               0 latch(es)
+  [PASS] 2 no tri-state                             0 tri-state cell(s)
+  [PASS] 3 no combinational loop                    yosys check passed
+  [PASS] 4 one clock net                            1 clock net(s)
+  [PASS] 5 one reset net                            1 reset net(s)
+  [PASS] 6 no synchronous-reset flops mixed in      0 sync-reset flop(s)
+  [PASS] 7 no initial values                        none
+  flops: 548 total, 244 with async reset, 304 without (storage)
+  generic gates (AND/NAND/OR/NOR/XOR/XNOR/MUX/NOT): 1748
+  longest combinational path (generic gates): 29
+
+PD readiness: nexa_uart0_top  (ip/nexa_uart/uart0/nexa_uart0.f) 
+  [PASS] 1 no latches                               0 latch(es)
+  [PASS] 2 no tri-state                             0 tri-state cell(s)
+  [PASS] 3 no combinational loop                    yosys check passed
+  [PASS] 4 one clock net                            1 clock net(s)
+  [PASS] 5 one reset net                            1 reset net(s)
+  [PASS] 6 no synchronous-reset flops mixed in      0 sync-reset flop(s)
+  [PASS] 7 no initial values                        none
+  flops: 386 total, 234 with async reset, 152 without (storage)
+  generic gates (AND/NAND/OR/NOR/XOR/XNOR/MUX/NOT): 1410
+  longest combinational path (generic gates): 27
+
+PD readiness: nexa_uart1_top  (ip/nexa_uart/uart1/nexa_uart1.f) 
+  [PASS] 1 no latches                               0 latch(es)
+  [PASS] 2 no tri-state                             0 tri-state cell(s)
+  [PASS] 3 no combinational loop                    yosys check passed
+  [PASS] 4 one clock net                            1 clock net(s)
+  [PASS] 5 one reset net                            1 reset net(s)
+  [PASS] 6 no synchronous-reset flops mixed in      0 sync-reset flop(s)
+  [PASS] 7 no initial values                        none
+  flops: 1474 total, 258 with async reset, 1216 without (storage)
+  generic gates (AND/NAND/OR/NOR/XOR/XNOR/MUX/NOT): 3577
+  longest combinational path (generic gates): 32
+
+PD readiness: nexa_uart_gps_top  (ip/nexa_uart/gps/nexa_uart_gps.f) 
+  [PASS] 1 no latches                               0 latch(es)
+  [PASS] 2 no tri-state                             0 tri-state cell(s)
+  [PASS] 3 no combinational loop                    yosys check passed
+  [PASS] 4 one clock net                            1 clock net(s)
+  [PASS] 5 one reset net                            1 reset net(s)
+  [PASS] 6 no synchronous-reset flops mixed in      0 sync-reset flop(s)
+  [PASS] 7 no initial values                        none
+  flops: 856 total, 248 with async reset, 608 without (storage)
+  generic gates (AND/NAND/OR/NOR/XOR/XNOR/MUX/NOT): 2350
+  longest combinational path (generic gates): 30
+
+PD readiness: nexa_uart_ss  (ip/nexa_uart/ss/nexa_uart_ss.f) 
+  [PASS] 1 no latches                               0 latch(es)
+  [PASS] 2 no tri-state                             0 tri-state cell(s)
+  [PASS] 3 no combinational loop                    yosys check passed
+  [PASS] 4 one clock net                            1 clock net(s)
+  [PASS] 5 one reset net                            1 reset net(s)
+  [PASS] 6 no synchronous-reset flops mixed in      0 sync-reset flop(s)
+  [PASS] 7 no initial values                        none
+  flops: 2716 total, 740 with async reset, 1976 without (storage)
+  generic gates (AND/NAND/OR/NOR/XOR/XNOR/MUX/NOT): 7181
+  longest combinational path (generic gates): 32
+

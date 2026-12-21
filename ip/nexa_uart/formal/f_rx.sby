@@ -1,0 +1,24 @@
+[tasks]
+pdr
+cover
+pdr_nomaj pdr nomaj
+cover_nomaj cover nomaj
+
+[options]
+pdr: mode prove
+cover: mode cover
+cover: depth 190
+
+[engines]
+pdr: abc pdr
+cover: smtbmc yices
+
+[script]
+nomaj: read -formal -DNOMAJ nexa_uart_rx.v nexa_cdc_sync.v f_rx.v
+~nomaj: read -formal nexa_uart_rx.v nexa_cdc_sync.v f_rx.v
+prep -top f_rx
+
+[files]
+../core/rtl/nexa_uart_rx.v
+../../nexa_common/rtl/nexa_cdc_sync.v
+f_rx.v

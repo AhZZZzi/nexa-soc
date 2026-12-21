@@ -26,6 +26,7 @@ module tb_nexa_soc_min;
     parameter TIMEOUT_CYCLES   = 200000;
     parameter EXPECTED_BUS_ERR = 4;
     parameter TRACE            = 0;
+    parameter DBG_CHECK        = 0;
 
     reg clk = 1'b0;
     reg rst_ext_n = 1'b0;
@@ -81,7 +82,44 @@ module tb_nexa_soc_min;
         .vsync_o(cam1_vsync), .href_o(cam1_href), .data_o(cam1_data)
     );
 
-    nexa_soc_min #(.ROM_INIT_FILE(FW_HEX), .CAM0_EXP_PIX(192), .CAM1_EXP_PIX(48)) dut (
+    wire [3:0] esc_pins;
+    wire       motor_en, fs_active, wdt_rst_req;
+    wire [1:0] fs_action;
+    wire       uart0_txd, uart1_txd, uart1_rts_n, gps_txd;
+    reg        dbg_rxd = 1'b1;
+    wire       dbg_txd;
+    wire       sd_cke, sd_cs_n, sd_ras_n, sd_cas_n, sd_we_n, sd_dq_oe, sd_init_done;
+    wire [1:0] sd_ba, sd_dqm;
+    wire [12:0] sd_addr;
+    wire [15:0] sd_dq_o, sd_dq_m_o;
+    wire        sd_dq_m_oe;
+    wire [15:0] sd_dq_bus = sd_dq_oe ? sd_dq_o : (sd_dq_m_oe ? sd_dq_m_o : 16'hZZZZ);
+    wire       adc_pd, adc_smp;
+    wire [2:0] adc_ch;
+    wire [11:0] adc_dac;
+    wire       i2c_m_scl_oe, i2c_m_sda_oe, i2c_s_scl_oe, i2c_s_sda_oe;
+    wire       i2c_scl_bus = ~(i2c_m_scl_oe | i2c_s_scl_oe);
+    wire       i2c_sda_bus = ~(i2c_m_sda_oe | i2c_s_sda_oe);
+    wire       pwr_sleep, sw_rst_req;
+    wire [15:0] clk_en_bus;
+    wire [3:0] pwr_sw, pwr_iso, pwr_ret;
+    reg  [3:0] pwr_ack_q = 4'hF;
+    always @(posedge clk or negedge rst_ext_n) begin
+        if (!rst_ext_n) pwr_ack_q <= 4'hF;
+        else            pwr_ack_q <= pwr_sw;
+    end
+    wire       flash_sck, flash_mosi, flash_miso;
+    wire [1:0] flash_cs_n;
+    wire [15:0] gpio_o_bus, gpio_oe_bus, gpio_pu_bus, gpio_pd_bus;
+
+    nexa_soc_min #(
+        .CLK_HZ(100_000_000),
+        .ROM_INIT_FILE(FW_HEX),
+        .CAM0_EXP_PIX(192),
+        .CAM1_EXP_PIX(48),
+        .DBG_BIT_DIV(15),
+        .SDRAM_INIT_WAIT(16)
+    ) dut (
         .clk        (clk),
         .rst_ext_n  (rst_ext_n),
         .boot_mode_i(2'b00),
@@ -101,7 +139,54 @@ module tb_nexa_soc_min;
         .cam1_pclk_i (pclk1),
         .cam1_vsync_i(cam1_vsync),
         .cam1_href_i (cam1_href),
-        .cam1_data_i (cam1_data)
+        .cam1_data_i (cam1_data),
+        .imu_scl_oe_o(), .imu_sda_oe_o(), .imu_scl_i(1'b1), .imu_sda_i(1'b1),
+        .imu_spi_sck_o(), .imu_spi_mosi_o(), .imu_spi_cs_n_o(), .imu_spi_miso_i(1'b0),
+        .imu_int_i(1'b0),
+        .esc_pin_o(esc_pins),
+        .rc_in_i(1'b0),
+        .fs_flt_i(4'd0), .fs_prearm_i(4'hF),
+        .motor_en_o(motor_en), .fs_action_o(fs_action),
+        .fs_active_o(fs_active), .wdt_rst_req_o(wdt_rst_req),
+        .uart0_rxd_i(uart0_txd), .uart0_txd_o(uart0_txd),
+        .uart1_rxd_i(uart1_txd), .uart1_txd_o(uart1_txd),
+        .uart1_cts_n_i(uart1_rts_n), .uart1_rts_n_o(uart1_rts_n),
+        .gps_rxd_i(gps_txd), .gps_txd_o(gps_txd),
+        .dbg_rxd_i(dbg_rxd), .dbg_txd_o(dbg_txd),
+        .sdram_cke_o(sd_cke), .sdram_cs_n_o(sd_cs_n), .sdram_ras_n_o(sd_ras_n),
+        .sdram_cas_n_o(sd_cas_n), .sdram_we_n_o(sd_we_n),
+        .sdram_ba_o(sd_ba), .sdram_addr_o(sd_addr), .sdram_dqm_o(sd_dqm),
+        .sdram_dq_i(sd_dq_bus), .sdram_dq_o(sd_dq_o), .sdram_dq_oe_o(sd_dq_oe),
+        .sdram_init_done_o(sd_init_done),
+        .adc_pd_o(adc_pd), .adc_smp_o(adc_smp),
+        .adc_ch_o(adc_ch), .adc_dac_o(adc_dac), .adc_cmp_i(1'b0),
+        .i2c_scl_oe_o(i2c_m_scl_oe), .i2c_sda_oe_o(i2c_m_sda_oe),
+        .i2c_scl_i(i2c_scl_bus), .i2c_sda_i(i2c_sda_bus),
+        .pwr_sleep_o(pwr_sleep), .sw_rst_req_o(sw_rst_req), .clk_en_o(clk_en_bus),
+        .pwr_sw_o(pwr_sw), .pwr_iso_o(pwr_iso), .pwr_ret_o(pwr_ret), .pwr_ack_i(pwr_ack_q),
+        .flash_sck_o(flash_sck), .flash_mosi_o(flash_mosi),
+        .flash_cs_n_o(flash_cs_n), .flash_miso_i(flash_miso),
+        .gpio_i(gpio_o_bus), .gpio_o(gpio_o_bus),
+        .gpio_oe_o(gpio_oe_bus), .gpio_pu_o(gpio_pu_bus), .gpio_pd_o(gpio_pd_bus)
+    );
+
+    tb_nexa_flash_model #(.MEM_BYTES(4096), .JEDEC_ID(24'hEF4016)) u_flash_ext (
+        .cs_n_i(flash_cs_n[0]), .sck_i(flash_sck), .mosi_i(flash_mosi), .miso_o(flash_miso)
+    );
+
+    tb_nexa_i2c_slave #(.DEV_ADDR(7'h76)) u_i2c_slv (
+        .clk(clk), .rst_n(soc_rst_n),
+        .scl_i(i2c_scl_bus), .sda_i(i2c_sda_bus),
+        .scl_oe_o(i2c_s_scl_oe), .sda_oe_o(i2c_s_sda_oe),
+        .stretch_cycles_i(16'd0), .nack_data_i(1'b0)
+    );
+
+    nexa_sdram_model #(
+        .DQ_W(16), .BA_W(2), .ROW_W(13), .COL_W(10), .MEM_WORDS(16384)
+    ) u_sdram_ext (
+        .clk(clk), .cke_i(sd_cke), .cs_n_i(sd_cs_n), .ras_n_i(sd_ras_n),
+        .cas_n_i(sd_cas_n), .we_n_i(sd_we_n), .ba_i(sd_ba), .addr_i(sd_addr),
+        .dqm_i(sd_dqm), .dq_i(sd_dq_bus), .dq_o(sd_dq_m_o), .dq_oe_o(sd_dq_m_oe)
     );
 
     // ---------------- bus error counter ----------------
@@ -128,12 +213,82 @@ module tb_nexa_soc_min;
             $display("[%0t] CPU R   %08x", $time, dut.cpu_rdata);
     end
 
+    // ---------------- optional UART -> AXI debug bridge test tasks ----------------
+    task dbg_send_byte;
+        input [7:0] b;
+        integer k;
+        begin
+            dbg_rxd = 1'b0;
+            repeat (16) @(posedge clk);
+            for (k = 0; k < 8; k = k + 1) begin
+                dbg_rxd = b[k];
+                repeat (16) @(posedge clk);
+            end
+            dbg_rxd = 1'b1;
+            repeat (16) @(posedge clk);
+        end
+    endtask
+
+    task dbg_recv_byte;
+        output [7:0] b;
+        integer k, t;
+        reg [7:0] tmp;
+        begin
+            t = 0;
+            while (dbg_txd !== 1'b0 && t < 5000) begin @(posedge clk); t = t + 1; end
+            if (t >= 5000) begin $display("FAIL: dbg_txd timeout"); $finish; end
+            repeat (8) @(posedge clk);
+            for (k = 0; k < 8; k = k + 1) begin
+                repeat (16) @(posedge clk);
+                tmp[k] = dbg_txd;
+            end
+            repeat (16) @(posedge clk);
+            b = tmp;
+        end
+    endtask
+
+    reg [7:0]  db0, db1, db2, db3, db4, db5;
+    reg [31:0] dbg_val;
+
     // ---------------- sequence ----------------
     integer cyc;
     initial begin
         result = 32'd0;
         repeat (10) @(posedge clk);
         rst_ext_n = 1'b1;
+
+        if (DBG_CHECK) begin
+            repeat (10) @(posedge clk);
+            // 1. Read SYSCTRL CHIP_ID (0x4000_0000) via UART->AXI while CPU runs
+            dbg_send_byte(8'h55); dbg_send_byte(8'h02);
+            dbg_send_byte(8'h00); dbg_send_byte(8'h00); dbg_send_byte(8'h00); dbg_send_byte(8'h40);
+            dbg_recv_byte(db0); dbg_recv_byte(db1);
+            dbg_recv_byte(db2); dbg_recv_byte(db3); dbg_recv_byte(db4); dbg_recv_byte(db5);
+            dbg_val = {db5, db4, db3, db2};
+            if (db0 !== 8'hAA || db1 !== 8'h00 || dbg_val !== 32'h4E45_5841) begin
+                $display("FAIL: DBG RD32 SYSCTRL got=%08x (ack=%02x resp=%02x)", dbg_val, db0, db1);
+                $finish;
+            end
+            // 2. Write & read back SRAM scratch word (0x1000_0040) via UART->AXI
+            dbg_send_byte(8'h55); dbg_send_byte(8'h03); dbg_send_byte(8'h0F);
+            dbg_send_byte(8'h40); dbg_send_byte(8'h00); dbg_send_byte(8'h00); dbg_send_byte(8'h10);
+            dbg_send_byte(8'h78); dbg_send_byte(8'h56); dbg_send_byte(8'h34); dbg_send_byte(8'h12);
+            dbg_recv_byte(db0); dbg_recv_byte(db1);
+            if (db0 !== 8'hAA || db1 !== 8'h00) begin
+                $display("FAIL: DBG WR32 SRAM ack=%02x resp=%02x", db0, db1);
+                $finish;
+            end
+            dbg_send_byte(8'h55); dbg_send_byte(8'h02);
+            dbg_send_byte(8'h40); dbg_send_byte(8'h00); dbg_send_byte(8'h00); dbg_send_byte(8'h10);
+            dbg_recv_byte(db0); dbg_recv_byte(db1);
+            dbg_recv_byte(db2); dbg_recv_byte(db3); dbg_recv_byte(db4); dbg_recv_byte(db5);
+            dbg_val = {db5, db4, db3, db2};
+            if (dbg_val !== 32'h1234_5678) begin
+                $display("FAIL: DBG RD32 SRAM got=%08x exp=12345678", dbg_val);
+                $finish;
+            end
+            $display("DBG_BRIDGE: UART->AXI SYSCTRL & SRAM R/W OK");
+        end
 
         cyc = 0;
         while (cyc < TIMEOUT_CYCLES &&

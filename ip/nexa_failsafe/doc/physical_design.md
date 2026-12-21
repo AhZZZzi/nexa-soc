@@ -28,13 +28,31 @@ synchroniser can be swapped in without touching this RTL.
 * Reset state is safe: DISARMED, `motor_en_o = 0`, `fs_action_o = 0`, `wdt_rst_req_o = 0`.
 
 ## Size (estimate, flops incl. APB front-end)
-| config | flops |
+| configuration | flops |
 |---|---|
-| lean + `APB_LIGHT` (2 HB, 2 FLT, 2 pre-arm, CNT_W=12, HB_W=10, ext tick, no win/AD) | ~185 |
-| macro default + `APB_LIGHT=1` | ~260 |
-| macro default (`TICK_EXT=1`, no window, no auto-disarm) | ~295 |
-| default (internal tick, window, auto-disarm) | ~375 |
-| maximum (16 HB, 14 FLT, 16-bit heartbeat counters, IN_SYNC=2) | ~1060 |
+| default (internal tick, window, auto-disarm, diagnostics) | ~375 |
+| macro: `TICK_EXT=1`, no window, no auto-disarm | ~290 |
+| + `HAS_DIAG=0` (no IRQ / sticky diagnostics) | ~265 |
+| + `FIXED_LATCH=1`, `HAS_T2=0` | ~240 |
+| + `APB_LIGHT=1` | ~205 |
+| + `HB_SHARED=1` | ~180 |
+| tiny: 2 HB, 2 FLT, 2 pre-arm, `CNT_W=12`, `HB_W=10`, all options above | ~125 |
+
+| option | what is removed | what you lose |
+|---|---|---|
+| `TICK_EXT=1` | internal divider (2*TICK_W+1 flops) | needs a tick from the SoC (timer `tc_o`) |
+| `TICK_FIXED=1` | `TICK_DIV` register (TICK_W flops) | tick period fixed at `TICK_DIV_RST` |
+| `HAS_WIN=0` | window register + comparator | no windowed watchdog |
+| `HAS_AUTODIS=0` | auto-disarm register + counter | no auto-disarm after landing |
+| `HAS_T2=0` | `WDT_T2` register (CNT_W flops) | stage 2 lasts as long as stage 1 |
+| `FIXED_LATCH=1` | `SRC_LATCH` register (NUM_SRC flops) | sources can not follow the live input (no auto-resume) |
+| `HAS_DIAG=0` | IRQ + sticky flags (~21 flops, ~28 after synthesis sweeps dead logic) | no `irq_o`, no ARM_FAIL / BAD_KICK / IRQ regs |
+| `HB_SHARED=1` | `(NUM_HB-1)*HB_W` flops | one heartbeat timeout for all sources |
+| `APB_LIGHT=1` | registered PRDATA/PSLVERR (33 flops) | combinational PRDATA, needs bus timing margin |
+
+Registers of removed features read 0 and ignore writes without a bus error (read `CAP3`
+bits 8-16). `fs_active_o` / `fs_kill_o` are decoded from the 2-bit `fs_action` flop, so they
+cost no flops of their own (v1.3).
 
 What makes it light:
 * every counter is a down counter: decrement + zero detect, **no magnitude comparator**
@@ -84,3 +102,32 @@ What makes it light:
 * Testbench-only display checks are under `` `ifndef SYNTHESIS ``.
 * Identifier / balance check script run on all RTL and TB files (no undeclared names).
 * NOT done (no tool available): simulation, Verilator/Spyglass lint, synthesis.
+
+## Timing path inventory (estimate from logic depth, NOT measured)
+No STA was run. The numbers are gate levels counted from the RTL; use them to know where
+to look in the first real timing report.
+
+| # | path | levels (est.) | note |
+|---|---|---|---|
+| 1 | `paddr` -> address decode -> read mux -> `prdata` flop (regif samples in SETUP) | ~9-10 | longest by a small margin; grows with `NUM_HB` (HB read mux) |
+| 2 | `mon trig` -> `trig_en` -> `act_src` -> action decode -> OR over `NUM_SRC` -> priority -> `fs_action_q` | ~8-10 | grows with `NUM_SRC` |
+| 3 | counter decrement + zero detect + load mux (`CNT_W` / `HB_W` bits) | ~7-8 | all counters |
+| 4 | window compare `cnt > win` -> `kick_ok` -> counter load | ~9 | only when `HAS_WIN = 1` |
+| 5 | pre-arm reduction -> `arm_ok` -> FSM next state | ~8 | |
+| 6 | `APB_LIGHT=1`: `paddr` -> read mux -> `prdata` output | ~10 + output delay | slowest option, optional |
+
+All paths are within a few levels of each other: there is no single outlier, so there is
+nothing to fix "for free". Every further speed-up is a pipeline stage that costs flops:
+
+| if the block limits the clock | change | cost |
+|---|---|---|
+| path 1 | keep `APB_LIGHT = 0`; reduce `NUM_HB` or use `HB_SHARED = 1` (removes the HB read mux) | none / functionality |
+| path 2 | register `act_src` (one more clock of failsafe reaction) | `NUM_SRC` flops |
+| path 4 | register the window decision (window edge moves by one clock) | 1 flop |
+| paths 3, 5 | none expected | |
+
+Rough expectation (hedged, from depth only): this block should not be the limiting block
+of the SoC at tens-of-MHz to ~100 MHz clocks, either on FPGA or on sky130-class ASIC.
+Measure first: constrain the SoC clock, compile, and look at the worst paths whose
+endpoint is under `u_failsafe` (Quartus: Timing Analyzer `report_timing -to` the
+`*u_failsafe*` registers). Send that report and the specific path gets optimised.

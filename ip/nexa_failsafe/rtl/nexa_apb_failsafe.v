@@ -21,6 +21,15 @@
 //                   instead of the internal divider: removes 2*TICK_W+1 flops
 //    HAS_WIN  = 0   removes the WDT window register and comparator
 //    HAS_AUTODIS=0  removes the auto-disarm register and counter
+//    HB_SHARED = 1  one timeout register for all heartbeat sources (HB_TMO[i] alias
+//                   the same register): removes (NUM_HB-1)*HB_W flops
+//    HAS_DIAG  = 0  no IRQ and no sticky diagnostics (IRQ_EN, IRQ_STAT, ARM_FAIL and
+//                   WDT_STAT.BAD_KICK read 0, writes ignored, irq_o = 0): ~20 flops
+//    FIXED_LATCH=1  every source is always latched (SRC_LATCH reads all ones, writes
+//                   ignored): removes NUM_SRC flops
+//    HAS_T2    = 0  no WDT_T2 register, stage 2 lasts as long as stage 1 (T1): CNT_W flops
+//    TICK_FIXED= 1  internal divider is the constant TICK_DIV_RST, no TICK_DIV register
+//                   (TICK_DIV reads 0): TICK_W flops
 //    APB_LIGHT = 1  combinational PRDATA/PSLVERR, no nexa_apb_regif: removes 33 flops
 //                   (PRDATA path then runs paddr -> read mux -> prdata inside the
 //                   APB access phase; use when the SoC bus has timing margin)
@@ -64,7 +73,7 @@
 //   0x080 WDT_CTRL   RW   [0] EN [1] RST_EN [2] WIN_EN [3] HWKICK_EN [4] HALT_EN
 //                         [5] LOCK (write 1 = set, clears only by rst_n)
 //   0x084 WDT_T1     RW   [CNT_W-1:0] ticks, stage 0 -> 1
-//   0x088 WDT_T2     RW   [CNT_W-1:0] ticks, stage 1 -> 2
+//   0x088 WDT_T2     RW   [CNT_W-1:0] ticks, stage 1 -> 2 (RAZ/WI if HAS_T2 = 0: stage 2 = T1)
 //   0x08C WDT_WIN    RW   [CNT_W-1:0] kick accepted while REMAINING <= WIN
 //                         (RAZ/WI if HAS_WIN = 0)
 //   0x090 WDT_KICK   WO   write 0x5AFE_C0DE (full word) = kick
@@ -74,8 +83,10 @@
 //   0x100 + 4*i HB_TMO[i]  RW  [HB_W-1:0] heartbeat timeout of source i
 //   0xF00 CAP        RO   [7:0] NUM_HB [15:8] NUM_FLT [31:16] 0x4653 ("FS")
 //   0xF04 CAP2       RO   [7:0] CNT_W [15:8] DEB_W [23:16] NUM_PREARM [31:24] TICK_W
-//   0xF08 VERSION    RO   0x0001_0200
+//   0xF08 VERSION    RO   0x0001_0300
 //   0xF0C CAP3       RO   [7:0] HB_W [8] HAS_WIN [9] HAS_AUTODIS [10] TICK_EXT [11] APB_LIGHT
+//                         [12] HB_SHARED [13] HAS_DIAG [14] FIXED_LATCH [15] HAS_T2
+//                         [16] TICK_FIXED
 //
 //  Notes       : - Byte strobes honoured on RW registers.
 //                - PSLVERR: write to RO, access to unmapped / unaligned address,
@@ -106,6 +117,11 @@ module nexa_apb_failsafe #(
     parameter HAS_WIN      = 1,           // 0 = no watchdog window
     parameter HAS_AUTODIS  = 1,           // 0 = no auto-disarm
     parameter APB_LIGHT    = 0,           // 1 = combinational APB read, no regif flops
+    parameter HB_SHARED    = 0,           // 1 = one timeout register for all heartbeats
+    parameter HAS_DIAG     = 1,           // 0 = no IRQ, no sticky diagnostic flags
+    parameter FIXED_LATCH  = 0,           // 1 = all sources always latched, no SRC_LATCH
+    parameter HAS_T2       = 1,           // 0 = stage-2 timeout = T1, no WDT_T2 register
+    parameter TICK_FIXED   = 0,           // 1 = constant divider, no TICK_DIV register
     parameter IN_SYNC      = 0,           // 0 = inputs already synchronous, or >= 2
     parameter RST_HOLD     = 16,          // clks wdt_rst_req_o stays high, 1..65535
     parameter WDT_EXP_KILL = 1,           // 1 = WDT stage 2 forces KILL
@@ -343,18 +359,17 @@ module nexa_apb_failsafe #(
     //--------------------------------------------------------------------------
     reg [3:0]             ctrl_q;        // {KILL_DISARM, THR_REQ, RC_ARM_EN, MON_EN}
     reg [NUM_PREARM-1:0]  premask_q;
-    reg [NUM_SRC-1:0]     srcen_q, srclat_q, srcstat_q;
+    reg [NUM_SRC-1:0]     srcen_q, srcstat_q;
     reg [DEB_W-1:0]       fltdeb_q;
-    reg [5:0]             irqen_q, irqstat_q;
-    reg [4:0]             armfail_q;
     reg [4:0]             wdt_ctrl_q;    // {HALT_EN, HWKICK_EN, WIN_EN, RST_EN, EN}
     reg                   lock_q;
-    reg [CNT_W-1:0]       wdt_t1_q, wdt_t2_q;
-    reg                   wdt_badkick_q;
-    reg [NUM_HB*HB_W-1:0] hb_tmo_q;
+    reg [CNT_W-1:0]       wdt_t1_q;
+    wire [NUM_HB*HB_W-1:0] hb_tmo_w;       // heartbeat timeouts (separate or shared)
     reg [NUM_SRC*2-1:0]   act_q;
 
     // Registers of optional features: real flops only when the feature exists
+    wire [NUM_SRC-1:0] srclat_w;           // SRC_LATCH value (register or constant)
+    wire [CNT_W-1:0]   wdt_t2_w;           // WDT_T2 value (register or T1)
     wire [TICK_W-1:0]  tickdiv_w;
     wire [CNT_W-1:0]   win_w, autodis_w;
 
@@ -379,7 +394,7 @@ module nexa_apb_failsafe #(
     assign autodis_ext[31:CNT_W]     = {(32-CNT_W){1'b0}};
     assign srcen_ext[NUM_SRC-1:0]    = srcen_q;
     assign srcen_ext[31:NUM_SRC]     = {(32-NUM_SRC){1'b0}};
-    assign srclat_ext[NUM_SRC-1:0]   = srclat_q;
+    assign srclat_ext[NUM_SRC-1:0]   = srclat_w;
     assign srclat_ext[31:NUM_SRC]    = {(32-NUM_SRC){1'b0}};
     assign srclive_ext[NUM_SRC-1:0]  = srclive_w;
     assign srclive_ext[31:NUM_SRC]   = {(32-NUM_SRC){1'b0}};
@@ -389,7 +404,7 @@ module nexa_apb_failsafe #(
     assign fltdeb_ext[31:DEB_W]      = {(32-DEB_W){1'b0}};
     assign wt1_ext[CNT_W-1:0]        = wdt_t1_q;
     assign wt1_ext[31:CNT_W]         = {(32-CNT_W){1'b0}};
-    assign wt2_ext[CNT_W-1:0]        = wdt_t2_q;
+    assign wt2_ext[CNT_W-1:0]        = wdt_t2_w;
     assign wt2_ext[31:CNT_W]         = {(32-CNT_W){1'b0}};
     assign wwin_ext[CNT_W-1:0]       = win_w;
     assign wwin_ext[31:CNT_W]        = {(32-CNT_W){1'b0}};
@@ -405,7 +420,6 @@ module nexa_apb_failsafe #(
     wire [31:0] srcen_n   = byte_merge(srcen_ext,         wd_m, strb_mask);
     wire [31:0] srclat_n  = byte_merge(srclat_ext,        wd_m, strb_mask);
     wire [31:0] fltdeb_n  = byte_merge(fltdeb_ext,        wd_m, strb_mask);
-    wire [31:0] irqen_n   = byte_merge({26'd0, irqen_q},  wd_m, strb_mask);
     wire [31:0] wctrl_n   = byte_merge({26'd0, lock_q, wdt_ctrl_q}, wd_m, strb_mask);
     wire [31:0] wt1_n     = byte_merge(wt1_ext,           wd_m, strb_mask);
     wire [31:0] wt2_n     = byte_merge(wt2_ext,           wd_m, strb_mask);
@@ -419,13 +433,21 @@ module nexa_apb_failsafe #(
             assign tick_w    = tick_i;
             assign tickdiv_w = {TICK_W{1'b0}};
         end else begin : g_tick_i
-            reg [TICK_W-1:0] div_q;       // reload value
-            reg [TICK_W-1:0] cnt_q;       // down counter
-            reg              tick_q;
+            wire [TICK_W-1:0] div_v;      // reload value (register or constant)
+            reg  [TICK_W-1:0] cnt_q;      // down counter
+            reg               tick_q;
 
-            always @(posedge clk or negedge rst_n) begin
-                if (!rst_n)          div_q <= TICKDIV_RV;
-                else if (wr_tickdiv) div_q <= tickdiv_n[TICK_W-1:0];
+            if (TICK_FIXED != 0) begin : g_fixed
+                assign div_v     = TICKDIV_RV;
+                assign tickdiv_w = {TICK_W{1'b0}};
+            end else begin : g_prog
+                reg [TICK_W-1:0] div_q;
+                always @(posedge clk or negedge rst_n) begin
+                    if (!rst_n)          div_q <= TICKDIV_RV;
+                    else if (wr_tickdiv) div_q <= tickdiv_n[TICK_W-1:0];
+                end
+                assign div_v     = div_q;
+                assign tickdiv_w = div_q;
             end
 
             always @(posedge clk or negedge rst_n) begin
@@ -433,7 +455,7 @@ module nexa_apb_failsafe #(
                     cnt_q  <= {TICK_W{1'b0}};
                     tick_q <= 1'b0;
                 end else if (~(|cnt_q)) begin
-                    cnt_q  <= div_q;
+                    cnt_q  <= div_v;
                     tick_q <= 1'b1;
                 end else begin
                     cnt_q  <= cnt_q - {{(TICK_W-1){1'b0}}, 1'b1};
@@ -441,8 +463,7 @@ module nexa_apb_failsafe #(
                 end
             end
 
-            assign tick_w    = tick_q;
-            assign tickdiv_w = div_q;
+            assign tick_w = tick_q;
         end
     endgenerate
 
@@ -473,6 +494,28 @@ module nexa_apb_failsafe #(
         end else begin : g_noad
             assign autodis_w = {CNT_W{1'b0}};
         end
+
+        if (FIXED_LATCH != 0) begin : g_latch_fixed
+            assign srclat_w = {NUM_SRC{1'b1}};
+        end else begin : g_latch_prog
+            reg [NUM_SRC-1:0] lat_q;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)         lat_q <= {NUM_SRC{1'b1}};
+                else if (wr_srclat) lat_q <= srclat_n[NUM_SRC-1:0];
+            end
+            assign srclat_w = lat_q;
+        end
+
+        if (HAS_T2 != 0) begin : g_t2
+            reg [CNT_W-1:0] t2_q;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)                        t2_q <= T2_RV;
+                else if (wr_wdtt2 && !lock_q)      t2_q <= wt2_n[CNT_W-1:0];
+            end
+            assign wdt_t2_w = t2_q;
+        end else begin : g_not2
+            assign wdt_t2_w = wdt_t1_q;           // stage 2 as long as stage 1
+        end
     endgenerate
 
     //--------------------------------------------------------------------------
@@ -482,7 +525,7 @@ module nexa_apb_failsafe #(
                       (reg_wdata[15:4] == 12'd0);
     wire wdt_key_ok = (reg_wstrb == 4'hF) && (reg_wdata == WDT_KEY);
 
-    reg cmd_arm_q, cmd_disarm_q, cmd_kill_q, cmd_clear_q, bad_key_q;
+    reg cmd_arm_q, cmd_disarm_q, cmd_kill_q, cmd_clear_q;
     reg kick_sw_q, kick_prev_q;
 
     always @(posedge clk or negedge rst_n) begin
@@ -491,7 +534,6 @@ module nexa_apb_failsafe #(
             cmd_disarm_q <= 1'b0;
             cmd_kill_q   <= 1'b0;
             cmd_clear_q  <= 1'b0;
-            bad_key_q    <= 1'b0;
             kick_sw_q    <= 1'b0;
             kick_prev_q  <= 1'b0;
         end else begin
@@ -499,7 +541,6 @@ module nexa_apb_failsafe #(
             cmd_disarm_q <= wr_armcmd & arm_key_ok & (reg_wdata[3:0] == 4'd0);
             cmd_kill_q   <= wr_armcmd & arm_key_ok & (reg_wdata[3:0] == 4'd2);
             cmd_clear_q  <= wr_armcmd & arm_key_ok & (reg_wdata[3:0] == 4'd3);
-            bad_key_q    <= wr_armcmd & ~arm_key_ok;
             kick_sw_q    <= wr_wdtkick & wdt_key_ok;
             kick_prev_q  <= kick_s;
         end
@@ -520,7 +561,7 @@ module nexa_apb_failsafe #(
         .halt_i(wdt_ctrl_q[4] & halt_s),
         .win_en_i(wdt_ctrl_q[2]),
         .kick_i(kick_w),
-        .t1_i(wdt_t1_q), .t2_i(wdt_t2_q), .win_i(win_w),
+        .t1_i(wdt_t1_q), .t2_i(wdt_t2_w), .win_i(win_w),
         .cnt_o(wdt_cnt_w), .stage_o(wdt_stage_w),
         .pre_o(wdt_pre_w), .exp_o(wdt_exp_w), .early_o(wdt_early_w)
     );
@@ -562,7 +603,7 @@ module nexa_apb_failsafe #(
                         .HB_W(HB_W), .DEB_W(DEB_W)) u_mon (
         .clk(clk), .rst_n(rst_n),
         .tick_i(tick_w), .en_i(ctrl_q[0]),
-        .alive_i(alive_i), .hb_tmo_i(hb_tmo_q),
+        .alive_i(alive_i), .hb_tmo_i(hb_tmo_w),
         .flt_i(flt_s), .flt_deb_i(fltdeb_q),
         .trig_o(mon_trig)
     );
@@ -572,7 +613,7 @@ module nexa_apb_failsafe #(
     // WDT source is gated only by SRC_EN, the others also by MON_EN
     wire [NUM_SRC-1:0] gate_w   = {1'b1, {(NUM_HB+NUM_FLT){ctrl_q[0]}}};
     wire [NUM_SRC-1:0] trig_en  = srclive_w & srcen_q & gate_w;
-    wire [NUM_SRC-1:0] act_src  = trig_en | (srclat_q & srcstat_q);
+    wire [NUM_SRC-1:0] act_src  = trig_en | (srclat_w & srcstat_q);
 
     wire [NUM_SRC-1:0] stat_clr = {NUM_SRC{cmd_clear_q}} |
                                   ({NUM_SRC{wr_srcstat}} & wd_m[NUM_SRC-1:0]);
@@ -596,7 +637,7 @@ module nexa_apb_failsafe #(
         hb_rdata = 32'd0;
         for (c = 0; c < NUM_HB; c = c + 1)
             if (hb_idx == c[3:0])
-                hb_rdata = {{(32-HB_W){1'b0}}, hb_tmo_q[c*HB_W +: HB_W]};
+                hb_rdata = {{(32-HB_W){1'b0}}, hb_tmo_w[c*HB_W +: HB_W]};
     end
 
     wire [31:0] hb_n = byte_merge(hb_rdata, wd_m, strb_mask);
@@ -620,16 +661,37 @@ module nexa_apb_failsafe #(
     // one always block per register: single driver, easy for lint and DFT
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) begin
-            act_q    <= ACT_RV[NUM_SRC*2-1:0];
-            hb_tmo_q <= {NUM_HB{HBT_RV}};
+            act_q <= ACT_RV[NUM_SRC*2-1:0];
         end else begin
             for (wi = 0; wi < NUM_SRC; wi = wi + 1)
                 if (act_we[wi]) act_q[wi*2 +: 2] <= act_nv[wi*2 +: 2];
-            for (wi = 0; wi < NUM_HB; wi = wi + 1)
-                if (reg_wr && hb_valid && (hb_idx == wi[3:0]))
-                    hb_tmo_q[wi*HB_W +: HB_W] <= hb_n[HB_W-1:0];
         end
     end
+
+    // heartbeat timeouts: one register per source, or one shared register
+    generate
+        if (HB_SHARED != 0) begin : g_hb_shared
+            reg [HB_W-1:0] one_q;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n)                   one_q <= HBT_RV;
+                else if (reg_wr && hb_valid)  one_q <= hb_n[HB_W-1:0];
+            end
+            assign hb_tmo_w = {NUM_HB{one_q}};
+        end else begin : g_hb_sep
+            reg [NUM_HB*HB_W-1:0] tmo_q;
+            integer               hi;
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    tmo_q <= {NUM_HB{HBT_RV}};
+                end else begin
+                    for (hi = 0; hi < NUM_HB; hi = hi + 1)
+                        if (reg_wr && hb_valid && (hb_idx == hi[3:0]))
+                            tmo_q[hi*HB_W +: HB_W] <= hb_n[HB_W-1:0];
+                end
+            end
+            assign hb_tmo_w = tmo_q;
+        end
+    endgenerate
 
     wire wdt_kill_w = (WDT_EXP_KILL != 0) & (wdt_stage_w == 2'd2);
     wire fs_kill_w  = (|kill_v) | wdt_kill_w;
@@ -637,25 +699,19 @@ module nexa_apb_failsafe #(
     wire fs_hold_w  = |hold_v;
 
     reg [1:0] fs_action_q;
-    reg       fs_active_q, fs_kill_q, fs_active_prev_q;
 
     always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) begin
-            fs_action_q      <= 2'd0;
-            fs_active_q      <= 1'b0;
-            fs_kill_q        <= 1'b0;
-            fs_active_prev_q <= 1'b0;
-        end else begin
-            fs_action_q      <= fs_kill_w ? 2'd3 : fs_land_w ? 2'd2 : fs_hold_w ? 2'd1 : 2'd0;
-            fs_active_q      <= fs_kill_w | fs_land_w | fs_hold_w;
-            fs_kill_q        <= fs_kill_w;
-            fs_active_prev_q <= fs_active_q;
-        end
+        if (!rst_n) fs_action_q <= 2'd0;
+        else        fs_action_q <= fs_kill_w ? 2'd3 : fs_land_w ? 2'd2 : fs_hold_w ? 2'd1 : 2'd0;
     end
 
+    // active / kill are decoded from the 2-bit action flop (no extra flops)
+    wire fs_active_d = |fs_action_q;
+    wire fs_kill_d   = &fs_action_q;
+
     assign fs_action_o = fs_action_q;
-    assign fs_active_o = fs_active_q;
-    assign fs_kill_o   = fs_kill_q;
+    assign fs_active_o = fs_active_d;
+    assign fs_kill_o   = fs_kill_d;
 
     //--------------------------------------------------------------------------
     // Arm / disarm
@@ -674,7 +730,7 @@ module nexa_apb_failsafe #(
         .rc_arm_en_i(ctrl_q[1]), .rc_arm_i(rc_arm_s),
         .prearm_ok_i(prearm_ok_w),
         .thr_req_i(ctrl_q[2]), .thr_low_i(thr_low_s),
-        .fs_active_i(fs_active_q), .fs_kill_i(fs_kill_q),
+        .fs_active_i(fs_active_d), .fs_kill_i(fs_kill_d),
         .kill_disarm_i(ctrl_q[3]),
         .auto_tmo_i(autodis_w),
         .state_o(arm_state_w), .armed_o(armed_w), .motor_en_o(motor_en_w),
@@ -688,21 +744,65 @@ module nexa_apb_failsafe #(
     assign arm_state_o = arm_state_w;
 
     //--------------------------------------------------------------------------
-    // Interrupts
+    // Interrupts and sticky diagnostics (HAS_DIAG)
     //--------------------------------------------------------------------------
-    wire [5:0] irq_ev = {(rej_prearm_w | rej_fs_w | rej_thr_w | rej_lock_w),
-                         arm_chg_w,
-                         (fs_active_q & ~fs_active_prev_q),
-                         wdt_early_w, wdt_exp_w, wdt_pre_w};
+    wire [5:0] irqen_w, irqstat_w;
+    wire [4:0] armfail_w;
+    wire       badkick_w, irq_w;
 
-    reg irq_q;
+    generate
+        if (HAS_DIAG != 0) begin : g_diag
+            reg [5:0] irqen_q, irqstat_q;
+            reg [4:0] armfail_q;
+            reg       badkick_q, bad_key_q, act_prev_q, irq_q;
 
-    always @(posedge clk or negedge rst_n) begin
-        if (!rst_n) irq_q <= 1'b0;
-        else        irq_q <= |(irqstat_q & irqen_q);
-    end
+            wire [31:0] irqen_n = byte_merge({26'd0, irqen_q}, wd_m, strb_mask);
 
-    assign irq_o = irq_q;
+            wire [5:0] irq_ev = {(rej_prearm_w | rej_fs_w | rej_thr_w | rej_lock_w),
+                                 arm_chg_w,
+                                 (fs_active_d & ~act_prev_q),
+                                 wdt_early_w, wdt_exp_w, wdt_pre_w};
+
+            always @(posedge clk or negedge rst_n) begin
+                if (!rst_n) begin
+                    irqen_q    <= 6'd0;
+                    irqstat_q  <= 6'd0;
+                    armfail_q  <= 5'd0;
+                    badkick_q  <= 1'b0;
+                    bad_key_q  <= 1'b0;
+                    act_prev_q <= 1'b0;
+                    irq_q      <= 1'b0;
+                end else begin
+                    if (wr_irqen) irqen_q <= irqen_n[5:0];
+
+                    // W1C flags: HW set wins over SW clear in the same cycle
+                    irqstat_q <= (irqstat_q & ~({6{wr_irqstat}} & wd_m[5:0])) | irq_ev;
+                    bad_key_q <= wr_armcmd & ~arm_key_ok;
+                    armfail_q <= (armfail_q & ~({5{wr_armfail}} & wd_m[4:0])) |
+                                 {bad_key_q, rej_lock_w, rej_thr_w, rej_fs_w, rej_prearm_w};
+                    badkick_q <= (badkick_q & ~(wr_wdtstat & wd_m[8])) |
+                                 (wr_wdtkick & ~wdt_key_ok);
+
+                    act_prev_q <= fs_active_d;
+                    irq_q      <= |(irqstat_q & irqen_q);
+                end
+            end
+
+            assign irqen_w   = irqen_q;
+            assign irqstat_w = irqstat_q;
+            assign armfail_w = armfail_q;
+            assign badkick_w = badkick_q;
+            assign irq_w     = irq_q;
+        end else begin : g_nodiag
+            assign irqen_w   = 6'd0;
+            assign irqstat_w = 6'd0;
+            assign armfail_w = 5'd0;
+            assign badkick_w = 1'b0;
+            assign irq_w     = 1'b0;
+        end
+    endgenerate
+
+    assign irq_o = irq_w;
 
     //--------------------------------------------------------------------------
     // Register write / sticky-flag logic
@@ -714,28 +814,15 @@ module nexa_apb_failsafe #(
             ctrl_q        <= {1'b1, 1'b1, 1'b0, (MON_EN_RST != 0)};
             premask_q     <= {NUM_PREARM{1'b1}};
             srcen_q       <= SRCEN_RV[NUM_SRC-1:0];
-            srclat_q      <= {NUM_SRC{1'b1}};
             fltdeb_q      <= {DEB_W{1'b0}};
-            irqen_q       <= 6'd0;
-            irqstat_q     <= 6'd0;
-            armfail_q     <= 5'd0;
             wdt_ctrl_q    <= {2'b00, 1'b0, 1'b1, (WDT_EN_RST != 0)};
             lock_q        <= 1'b0;
             wdt_t1_q      <= T1_RV;
-            wdt_t2_q      <= T2_RV;
-            wdt_badkick_q <= 1'b0;
         end else begin
             if (wr_ctrl)    ctrl_q    <= ctrl_n[3:0];
             if (wr_premask) premask_q <= premask_n[NUM_PREARM-1:0];
             if (wr_srcen)   srcen_q   <= srcen_n[NUM_SRC-1:0];
-            if (wr_srclat)  srclat_q  <= srclat_n[NUM_SRC-1:0];
             if (wr_fltdeb)  fltdeb_q  <= fltdeb_n[DEB_W-1:0];
-            if (wr_irqen)   irqen_q   <= irqen_n[5:0];
-
-            // W1C flags: HW set wins over SW clear in the same cycle
-            irqstat_q <= (irqstat_q & ~({6{wr_irqstat}} & wd_m[5:0])) | irq_ev;
-            armfail_q <= (armfail_q & ~({5{wr_armfail}} & wd_m[4:0])) |
-                         {bad_key_q, rej_lock_w, rej_thr_w, rej_fs_w, rej_prearm_w};
 
             // watchdog configuration (frozen once LOCK is set)
             if (wr_wdtctrl && wr_wdt_cfg_ok) begin
@@ -743,10 +830,6 @@ module nexa_apb_failsafe #(
                 lock_q     <= wctrl_n[5];
             end
             if (wr_wdtt1  && wr_wdt_cfg_ok) wdt_t1_q  <= wt1_n[CNT_W-1:0];
-            if (wr_wdtt2  && wr_wdt_cfg_ok) wdt_t2_q  <= wt2_n[CNT_W-1:0];
-
-            wdt_badkick_q <= (wdt_badkick_q & ~(wr_wdtstat & wd_m[8])) |
-                             (wr_wdtkick & ~wdt_key_ok);
         end
     end
 
@@ -764,10 +847,15 @@ module nexa_apb_failsafe #(
     localparam [0:0]  F_AD   = (HAS_AUTODIS != 0);
     localparam [0:0]  F_EXT  = (TICK_EXT != 0);
     localparam [0:0]  F_LT   = (APB_LIGHT != 0);
+    localparam [0:0]  F_SH   = (HB_SHARED != 0);
+    localparam [0:0]  F_DG   = (HAS_DIAG != 0);
+    localparam [0:0]  F_FL   = (FIXED_LATCH != 0);
+    localparam [0:0]  F_T2   = (HAS_T2 != 0);
+    localparam [0:0]  F_TF   = (TICK_FIXED != 0);
     localparam [31:0] CAP_V  = {16'h4653, N_FLT8, N_HB8};
     localparam [31:0] CAP2_V = {TICK8, N_PRE8, DEB8, CNT8};
-    localparam [31:0] CAP3_V = {20'd0, F_LT, F_EXT, F_AD, F_WIN, HBW8};
-    localparam [31:0] VER_V  = 32'h0001_0200;
+    localparam [31:0] CAP3_V = {15'd0, F_TF, F_T2, F_FL, F_DG, F_SH, F_LT, F_EXT, F_AD, F_WIN, HBW8};
+    localparam [31:0] VER_V  = 32'h0001_0300;
 
     always @* begin
         reg_rdata = 32'd0;
@@ -783,12 +871,12 @@ module nexa_apb_failsafe #(
                 W_CTRL:    reg_rdata = {28'd0, ctrl_q};
                 W_TICKDIV: reg_rdata = tickdiv_ext;
                 W_STATUS: begin
-                    reg_rdata = {23'd0, wdt_stage_w, fs_active_q, fs_action_q,
+                    reg_rdata = {23'd0, wdt_stage_w, fs_active_d, fs_action_q,
                                  motor_en_w, armed_w, arm_state_w};
                     reg_err   = reg_pwrite;
                 end
                 W_ARMCMD:  ;                                  // WO, reads 0
-                W_ARMFAIL: reg_rdata = {27'd0, armfail_q};
+                W_ARMFAIL: reg_rdata = {27'd0, armfail_w};
                 W_PREMASK: reg_rdata = premask_ext;
                 W_PRESTAT: begin reg_rdata = prestat_ext; reg_err = reg_pwrite; end
                 W_AUTODIS: reg_rdata = autodis_ext;
@@ -799,18 +887,18 @@ module nexa_apb_failsafe #(
                 W_ACT0:    reg_rdata = act_ext[31:0];
                 W_ACT1:    reg_rdata = act_ext[63:32];
                 W_FLTDEB:  reg_rdata = fltdeb_ext;
-                W_IRQEN:   reg_rdata = {26'd0, irqen_q};
-                W_IRQSTAT: reg_rdata = {26'd0, irqstat_q};
+                W_IRQEN:   reg_rdata = {26'd0, irqen_w};
+                W_IRQSTAT: reg_rdata = {26'd0, irqstat_w};
                 W_WDTCTRL: begin
                     reg_rdata = {26'd0, lock_q, wdt_ctrl_q};
                     reg_err   = reg_pwrite & lock_q;
                 end
                 W_WDTT1:   begin reg_rdata = wt1_ext;  reg_err = reg_pwrite & lock_q; end
-                W_WDTT2:   begin reg_rdata = wt2_ext;  reg_err = reg_pwrite & lock_q; end
+                W_WDTT2:   begin reg_rdata = wt2_ext & {32{F_T2}}; reg_err = reg_pwrite & lock_q & F_T2; end
                 W_WDTWIN:  begin reg_rdata = wwin_ext; reg_err = reg_pwrite & lock_q & F_WIN; end
                 W_WDTKICK: ;                                  // WO, reads 0
                 W_WDTCNT:  begin reg_rdata = wcnt_ext; reg_err = reg_pwrite; end
-                W_WDTSTAT: reg_rdata = {23'd0, wdt_badkick_q, 6'd0, wdt_stage_w};
+                W_WDTSTAT: reg_rdata = {23'd0, badkick_w, 6'd0, wdt_stage_w};
                 W_CAUSE:   reg_rdata = {30'd0, cause_q};
                 W_CAP:     begin reg_rdata = CAP_V;  reg_err = reg_pwrite; end
                 W_CAP2:    begin reg_rdata = CAP2_V; reg_err = reg_pwrite; end

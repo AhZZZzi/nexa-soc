@@ -35,6 +35,9 @@
 //                18 random register stress with a shadow model
 //                19 noise rejection: 30 ns pulse at every bit position,
 //                   majority DUT immune, single-sample DUT corrupted
+//                20 DMA request hooks, VERSION, format captured at frame start
+//                21 INT_STAT write-1-to-clear: untouched bits stay
+//                Run with +quick to skip the slow tests (7, 9, 14, 15, 16).
 //------------------------------------------------------------------------------
 `timescale 1ns/1ps
 
@@ -79,6 +82,7 @@ module tb_nexa_uart;
     wire txd_a, txd_b, txd_c;
     wire rts_n_a, rts_n_b, rts_n_c;
     wire irq_a, irq_b, irq_c;
+    wire dma_rx_a, dma_tx_a, dma_rx_b, dma_tx_b, dma_rx_c, dma_tx_c;
 
     wire rxd_a   = link_ab ? txd_b : (link_ca ? txd_c : rxd_drv[0]);
     wire rxd_b   = link_ab ? txd_a : rxd_drv[1];
@@ -100,7 +104,7 @@ module tb_nexa_uart;
         .pwdata(pwdata), .pstrb(pstrb),
         .prdata(prdata_a), .pready(pready_a), .pslverr(pslverr_a),
         .rxd_i(rxd_a), .txd_o(txd_a), .cts_n_i(cts_n_a), .rts_n_o(rts_n_a),
-        .irq_o(irq_a)
+        .irq_o(irq_a), .dma_rx_req_o(dma_rx_a), .dma_tx_req_o(dma_tx_a)
     );
 
     nexa_apb_uart #(
@@ -112,7 +116,7 @@ module tb_nexa_uart;
         .pwdata(pwdata), .pstrb(pstrb),
         .prdata(prdata_b), .pready(pready_b), .pslverr(pslverr_b),
         .rxd_i(rxd_b), .txd_o(txd_b), .cts_n_i(cts_n_b), .rts_n_o(rts_n_b),
-        .irq_o(irq_b)
+        .irq_o(irq_b), .dma_rx_req_o(dma_rx_b), .dma_tx_req_o(dma_tx_b)
     );
 
     nexa_apb_uart #(
@@ -123,7 +127,7 @@ module tb_nexa_uart;
         .pwdata(pwdata), .pstrb(pstrb),
         .prdata(prdata_c), .pready(pready_c), .pslverr(pslverr_c),
         .rxd_i(rxd_c), .txd_o(txd_c), .cts_n_i(cts_n_c), .rts_n_o(rts_n_c),
-        .irq_o(irq_c)
+        .irq_o(irq_c), .dma_rx_req_o(dma_rx_c), .dma_tx_req_o(dma_tx_c)
     );
 
     //--------------------------------------------------------------------------
@@ -166,7 +170,7 @@ module tb_nexa_uart;
                       R_FRAME = 12'h00C, R_BAUD  = 12'h010, R_IEN  = 12'h014,
                       R_ISTAT = 12'h018, R_IMASK = 12'h01C, R_FCTL = 12'h020,
                       R_FLVL  = 12'h024, R_CMD   = 12'h028, R_TMO  = 12'h02C,
-                      R_CAP   = 12'h030;
+                      R_CAP   = 12'h030, R_VER   = 12'h034;
 
     // CTRL bits
     localparam [31:0] C_TX = 32'h01, C_RX = 32'h02, C_LOOP = 32'h04,
@@ -527,6 +531,9 @@ module tb_nexa_uart;
         begin
             rst_n = 1'b0;
             repeat (6) @(posedge clk);
+            chk("txd A high during reset", txd_a, 1'b1);
+            chk("txd B high during reset", txd_b, 1'b1);
+            chk("txd C high during reset", txd_c, 1'b1);
             #1 rst_n = 1'b1;
             repeat (4) @(posedge clk);
             for (k = 0; k < 3; k = k + 1) begin
@@ -618,6 +625,14 @@ module tb_nexa_uart;
             baud_case(2, 1);
             baud_case(1, 0);
             baud_case(1, 15);
+            // reset released with the generator already enabled (e.g. CTRL_RESET = TX_EN)
+            bd_rec = 1'b0; bd_en = 1'b1; bd_div = 16'd4; bd_frac = 4'd0;
+            bd_rst_n = 1'b0; repeat (3) @(posedge clk);
+            t16_n = 0; tb_n = 0;
+            #1 bd_rst_n = 1'b1; bd_rec = 1'b1;
+            repeat (400) @(posedge clk);
+            bd_rec = 1'b0; bd_en = 1'b0;
+            chk("tick_bit is the 16th tick after reset", tb_cyc[0], t16_cyc[15]);
             // DIV = 0: no tick at all
             bd_rec = 1'b0; bd_en = 1'b0; bd_div = 16'd0; bd_frac = 4'd7;
             repeat (3) @(posedge clk);
@@ -654,6 +669,9 @@ module tb_nexa_uart;
             rdchk("A TMO",     R_TMO,    32'hFFFF_FFFF, 32'h0);
             rdchk("A DATA",    R_DATA,   32'hFFFF_FFFF, 32'h0);
             rdchk("A CAP",     R_CAP,    32'hFFFF_FFFF, 32'h5541_0403);
+            rdchk("A VERSION", R_VER,    32'hFFFF_FFFF, 32'h0101_0000);
+            chk("A dma_rx idle", dma_rx_a, 1'b0);
+            chk("A dma_tx idle", dma_tx_a, 1'b0);
             // DUT B
             sel(1);
             rdchk("B STATUS",  R_STATUS, 32'hFF, 32'h4A);
@@ -773,6 +791,8 @@ module tb_nexa_uart;
             wr(R_IMASK,  32'hFFFF_FFFF);  chk("IMASK write err",  err, 1'b1);
             wr(R_FLVL,   32'hFFFF_FFFF);  chk("FLVL write err",   err, 1'b1);
             wr(R_CAP,    32'hFFFF_FFFF);  chk("CAP write err",    err, 1'b1);
+            wr(R_VER,    32'hFFFF_FFFF);  chk("VERSION write err", err, 1'b1);
+            rdchk("VERSION unchanged", R_VER, 32'hFFFF_FFFF, 32'h0101_0000);
             rdchk("CAP unchanged", R_CAP, 32'hFFFF_FFFF, 32'h5541_0403);
             wr(R_CMD,    32'h0);          chk("CMD write ok",     err, 1'b0);
             wr(R_DATA,   32'h0);          chk("DATA write ok",    err, 1'b0);
@@ -784,7 +804,7 @@ module tb_nexa_uart;
             // full 4 KB scan, every DUT
             for (ai = 0; ai < 3; ai = ai + 1) begin
                 sel(ai);
-                for (w = 13; w < 1024; w = w + 1) begin
+                for (w = 14; w < 1024; w = w + 1) begin
                     apb_rd(w * 4);
                     if (err !== 1'b1 || rd !== 32'd0) begin
                         err_cnt = err_cnt + 1;
@@ -793,7 +813,7 @@ module tb_nexa_uart;
                     end
                     chk_cnt = chk_cnt + 1;
                 end
-                for (w = 13; w < 1024; w = w + 61) begin
+                for (w = 14; w < 1024; w = w + 61) begin
                     wr(w * 4, 32'hFFFF_FFFF);
                     if (err !== 1'b1) begin
                         err_cnt = err_cnt + 1;
@@ -918,6 +938,7 @@ module tb_nexa_uart;
     //--------------------------------------------------------------------------
     // TEST 7: TX format matrix
     //--------------------------------------------------------------------------
+    reg quick = 1'b0;
     integer seed = 32'h1BADC0DE;
     integer db_i, par_i, st_i, ci, nn;
     reg [7:0] txc [0:7];
@@ -1243,6 +1264,37 @@ module tb_nexa_uart;
             #(5 * 640.0);
             ser_send_fmt(0, 8'hD8);
             apb_rd(R_ISTAT);  chk("TMO held off", rd & 32'h4, 32'h0);
+            #(25 * 640.0);
+            apb_rd(R_ISTAT);  chk("TMO fires after the last char", rd & 32'h4, 32'h4);
+            wr(R_ISTAT, 32'h4);
+            // exact timeout: 5 bit times, at five different alignments to the bit tick
+            wr(R_TMO, 32'd5);
+            for (ti = 0; ti < 5; ti = ti + 1) begin
+                wr(R_ISTAT, 32'h4);
+                wr(R_CMD, 32'h2);
+                #(ti * 640.0 / 5.0);
+                ser_send_fmt(0, 8'h42);
+                wait_rx(0, 1);                              // about half a bit after the push
+                #(3.4 * 640.0);                             // push + 3.9 bit times
+                apb_rd(R_ISTAT);  chk("TMO not before N-1 bits", rd & 32'h4, 32'h0);
+                #(1.2 * 640.0);                             // push + 5.1 bit times
+                apb_rd(R_ISTAT);  chk("TMO by N bits", rd & 32'h4, 32'h4);
+            end
+            wr(R_ISTAT, 32'h4);
+            // a read restarts the timeout: two characters, one read close to the limit
+            wr(R_TMO, 32'd20);
+            wr(R_ISTAT, 32'h4);
+            wr(R_CMD, 32'h2);
+            ser_send_fmt(0, 8'hE1);
+            ser_send_fmt(0, 8'hE2);
+            wait_rx(0, 2);
+            #(14 * 640.0);
+            apb_rd(R_DATA);                                 // pop E1, the timer starts again
+            #(10 * 640.0);
+            apb_rd(R_ISTAT);  chk("read restarts timeout (not yet)", rd & 32'h4, 32'h0);
+            #(12 * 640.0);
+            apb_rd(R_ISTAT);  chk("read restarts timeout (then fires)", rd & 32'h4, 32'h4);
+            wr(R_ISTAT, 32'h4);
             // RX empty: no timeout
             wr(R_CMD, 32'h2);
             #(60 * 640.0);
@@ -1561,6 +1613,7 @@ module tb_nexa_uart;
                     rst_n = 1'b0;
                     rxd_drv[0] = 1'b1;
                     repeat (4) @(posedge clk);
+                    chk("txd A high in mid-frame reset", txd_a, 1'b1);
                     #1 rst_n = 1'b1;
                 end
             join
@@ -1695,6 +1748,20 @@ module tb_nexa_uart;
         end
     endtask
 
+    integer gl_bad_a1, gl_bad_b1;
+    task glitch_ones;                                       // 0xFF with a 30 ns LOW pulse in d3
+        input integer n;
+        input integer off;
+        begin
+            rxd_drv[n] = 1'b0;  #(640.0);                   // start
+            rxd_drv[n] = 1'b1;  #(640.0 * 3);               // d0..d2
+            #(off);
+            rxd_drv[n] = 1'b0;  #(30.0);                    // the pulse
+            rxd_drv[n] = 1'b1;  #(640.0 - off - 30.0);
+            #(640.0 * 6);                                   // d4..d7, stop, idle
+        end
+    endtask
+
     task test_noise;
         begin
             begin_test(19, "noise rejection: majority vs single sample");
@@ -1708,10 +1775,113 @@ module tb_nexa_uart;
                 sel(1); glitch_char(1, gl_off);
                 apb_rd(R_DATA); if (rd[7:0] !== 8'h00 || rd[10:8] !== 3'b000) gl_bad_b = gl_bad_b + 1;
             end
+            gl_bad_a1 = 0; gl_bad_b1 = 0;
+            for (gl_off = 100; gl_off < 540; gl_off = gl_off + 10) begin
+                sel(0); glitch_ones(0, gl_off);
+                apb_rd(R_DATA); if (rd[7:0] !== 8'hFF || rd[10:8] !== 3'b000) gl_bad_a1 = gl_bad_a1 + 1;
+                sel(1); glitch_ones(1, gl_off);
+                apb_rd(R_DATA); if (rd[7:0] !== 8'hFF || rd[10:8] !== 3'b000) gl_bad_b1 = gl_bad_b1 + 1;
+            end
+            chk("majority: no bad char (ones)", gl_bad_a1, 0);
+            if (gl_bad_b1 == 0) fail("single sample never hit by low pulse");
+            chk_cnt = chk_cnt + 1;
             chk("majority: no bad char", gl_bad_a, 0);
             if (gl_bad_b == 0) fail("single sample never hit by glitch");
             chk_cnt = chk_cnt + 1;
             $display("     single-sample DUT corrupted %0d of 44 chars, majority DUT %0d", gl_bad_b, gl_bad_a);
+        end
+    endtask
+
+    //--------------------------------------------------------------------------
+    // TEST 20: DMA request hooks, format captured at the start of a frame
+    //--------------------------------------------------------------------------
+    task test_dma_fmt;
+        begin
+            begin_test(20, "DMA hooks, format latched mid-frame");
+            do_reset;
+            cfg_basic(0, C_TX | C_RX | C_CTS);
+            sel(0);
+            // ---- RX request: level >= RX_TRIG, not masked by INT_EN
+            wr(R_FCTL, 32'h0000_0203);                 // RX_TRIG = 3, TX_TRIG = 2
+            #(200);
+            chk("dma_rx low (empty)", dma_rx_a, 1'b0);
+            chk("dma_tx high (room)", dma_tx_a, 1'b1);
+            for (ci = 0; ci < 2; ci = ci + 1) ser_send_fmt(0, 8'h10 + ci);
+            wait_rx(0, 2);
+            #(200); chk("dma_rx low at 2", dma_rx_a, 1'b0);
+            ser_send_fmt(0, 8'h12);
+            wait_rx(0, 3);
+            #(200); chk("dma_rx high at 3", dma_rx_a, 1'b1);
+            chk("irq stays low (IEN=0)", irq_a, 1'b0);
+            apb_rd(R_DATA);
+            #(200); chk("dma_rx low after read", dma_rx_a, 1'b0);
+            wr(R_CMD, 32'h2);
+            // ---- TX request: TX_EN and level <= TX_TRIG
+            cts_drv[0] = 1'b1;                          // hold the transmitter
+            #(2 * 640.0);
+            for (ci = 0; ci < 4; ci = ci + 1) wr(R_DATA, 32'h20 + ci);
+            #(200); chk("dma_tx low at 4 queued", dma_tx_a, 1'b0);
+            mon_clr(0);
+            cts_drv[0] = 1'b0;
+            wait_mon(0, 2);
+            #(200); chk("dma_tx high when <= 2", dma_tx_a, 1'b1);
+            wait_mon(0, 4);
+            wr(R_CTRL, C_RX | C_CTS);                   // TX_EN off
+            #(200); chk("dma_tx low when TX_EN=0", dma_tx_a, 1'b0);
+            wr(R_CTRL, C_TX | C_RX | C_CTS);
+            // ---- RX: FRAME rewritten in the middle of a frame must not matter
+            set_fmt(0, 3, 0, 1);
+            wr(R_CMD, 32'h2);
+            fork
+                ser_send(0, 8'hA6, 3, 0, 1, 0, 0);
+                begin
+                    #(3.2 * 640.0);
+                    apb_wr(R_FRAME, frame_word(0, 2, 2), 4'hF);     // 5 bits, odd parity, 2 stop
+                end
+            join
+            wait_rx(0, 1);
+            apb_rd(R_DATA);  chk("rx frame kept old format", rd, 32'hA6);
+            apb_rd(R_ISTAT); chk("rx no flags", rd & 32'h178, 32'h0);
+            // ---- TX: same for the transmitter
+            set_fmt(0, 3, 0, 1);
+            mon_clr(0);
+            wr(R_DATA, 32'h5C);
+            #(3.2 * 640.0);
+            apb_wr(R_FRAME, frame_word(0, 2, 2), 4'hF);
+            wait_mon(0, 1);
+            #(3 * 640.0);
+            chk("tx frame kept old format", mon_d[0], 8'h5C);
+            chk("tx frame ok",              mon_ok[0], 1'b1);
+            chk("tx one frame",             mon_cnt[0], 1);
+            set_fmt(0, 3, 0, 1);
+        end
+    endtask
+
+    //--------------------------------------------------------------------------
+    // TEST 21: INT_STAT write-1-to-clear keeps the bits that were not written
+    //--------------------------------------------------------------------------
+    task test_w1c;
+        begin
+            begin_test(21, "INT_STAT W1C: untouched bits stay");
+            do_reset;
+            cfg_basic(0, C_CTS);
+            sel(0);
+            cts_drv[0] = 1'b1;
+            wr(R_CTRL, C_CTS | C_TX);
+            for (ci = 0; ci < 16; ci = ci + 1) wr(R_DATA, 32'h30 + ci);
+            wr(R_DATA, 32'hEE);                               // TX_OVF
+            cts_drv[0] = 1'b0;
+            wait_tx_idle(0);                                  // TX_DONE
+            #(2 * 640.0);
+            apb_rd(R_ISTAT); chk("two sticky bits set", rd & 32'h180, 32'h180);
+            wr(R_ISTAT, 32'h0000_0100);                       // clear TX_OVF only
+            apb_rd(R_ISTAT); chk("TX_DONE kept", rd & 32'h180, 32'h080);
+            wr(R_ISTAT, 32'h0);                               // writing 0 clears nothing
+            apb_rd(R_ISTAT); chk("zero write keeps TX_DONE", rd & 32'h180, 32'h080);
+            wr(R_ISTAT, 32'h0000_0001);                       // a level bit clears nothing
+            apb_rd(R_ISTAT); chk("level write keeps TX_DONE", rd & 32'h180, 32'h080);
+            wr(R_ISTAT, 32'h0000_0080);
+            apb_rd(R_ISTAT); chk("TX_DONE cleared", rd & 32'h180, 32'h0);
         end
     endtask
 
@@ -1729,25 +1899,28 @@ module tb_nexa_uart;
         #1 rst_n = 1'b1;
         repeat (4) @(posedge clk);
 
+        quick = $test$plusargs("quick");           // +quick skips the slow tests
         test_baud;
         test_reset_state;
         test_registers;
         test_ro_scan;
         test_apb;
         test_tx_timing;
-        test_tx_formats;
+        if (!quick) test_tx_formats;
         test_tx_fifo;
-        test_rx_formats;
+        if (!quick) test_rx_formats;
         test_rx_errors;
         test_rx_fifo;
         test_flow;
         test_loop_break;
-        test_link;
-        test_flow_link;
-        test_deep;
+        if (!quick) test_link;
+        if (!quick) test_flow_link;
+        if (!quick) test_deep;
         test_reset_mid;
         test_random_regs;
         test_noise;
+        test_dma_fmt;
+        test_w1c;
 
         $display("");
         $display("checks: %0d   errors: %0d   X-cycles: %0d", chk_cnt, err_cnt, xerr_cnt);

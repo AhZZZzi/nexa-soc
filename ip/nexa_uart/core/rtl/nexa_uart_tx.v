@@ -8,7 +8,7 @@
 //                START, 5..8 data bits, optional parity, 1 or 2 STOP bits.
 //  Clock/Reset : clk / rst_n (async assert, active-low). Single clock domain;
 //                all timing comes from tick16_i (1-cycle pulse, 16x baud).
-//  Version     : 1.0
+//  Version     : 1.1
 //  Notes       : - A frame starts on a tick16 pulse, so the start bit is exactly
 //                  16 ticks long. After the last STOP bit the line stays idle
 //                  until the next tick16 (gap of 1/16 bit between frames).
@@ -104,7 +104,7 @@ module nexa_uart_tx (
     // Bit timing
     //--------------------------------------------------------------------------
     wire bit_end   = tick16_i & (tcnt_q == 4'd15);
-    wire [2:0] last_idx = {1'b0, db_q} + 3'd4;           // 4..7
+    wire [2:0] last_idx = {1'b1, db_q};                  // 4 + db = 4..7
     wire last_data = (bcnt_q == last_idx);
 
     wire [7:0] shreg_shift = {1'b0, shreg_q[7:1]};

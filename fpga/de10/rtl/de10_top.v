@@ -41,7 +41,7 @@ module de10_top (
     output wire [6:0]  HEX5
 );
 
-    localparam FW_HEX   = "../../../soc/fw/build/test_isp.hex";
+    localparam FW_HEX   = "../../../soc/fw/build/test_full_soc.hex";
     localparam GEN_W    = 16;
     localparam GEN_H    = 12;
     localparam GEN_PIX  = GEN_W * GEN_H;
@@ -115,7 +115,12 @@ module de10_top (
     );
 
     // ---------------- SoC ----------------
-    nexa_soc_min #(.ROM_INIT_FILE(FW_HEX), .CAM0_EXP_PIX(GEN_PIX), .CAM1_EXP_PIX(GEN1_PIX)) u_soc (
+    nexa_soc_min #(
+        .CLK_HZ(50_000_000),
+        .ROM_INIT_FILE(FW_HEX),
+        .CAM0_EXP_PIX(GEN_PIX),
+        .CAM1_EXP_PIX(GEN1_PIX)
+    ) u_soc (
         .clk        (CLOCK_50),
         .rst_ext_n  (KEY[0]),
         .boot_mode_i(SW[1:0]),
@@ -135,7 +140,28 @@ module de10_top (
         .cam1_pclk_i (pclk1),
         .cam1_vsync_i(cam1_vsync),
         .cam1_href_i (cam1_href),
-        .cam1_data_i (cam1_data)
+        .cam1_data_i (cam1_data),
+        .imu_scl_oe_o(), .imu_sda_oe_o(), .imu_scl_i(1'b1), .imu_sda_i(1'b1),
+        .imu_spi_sck_o(), .imu_spi_mosi_o(), .imu_spi_cs_n_o(), .imu_spi_miso_i(1'b0),
+        .imu_int_i(1'b0),
+        .esc_pin_o(),
+        .rc_in_i(1'b0),
+        .fs_flt_i(4'd0), .fs_prearm_i(4'hF),
+        .motor_en_o(), .fs_action_o(), .fs_active_o(), .wdt_rst_req_o(),
+        .uart0_rxd_i(1'b1), .uart0_txd_o(),
+        .uart1_rxd_i(1'b1), .uart1_txd_o(), .uart1_cts_n_i(1'b0), .uart1_rts_n_o(),
+        .gps_rxd_i(1'b1), .gps_txd_o(),
+        .dbg_rxd_i(1'b1), .dbg_txd_o(),
+        .sdram_cke_o(), .sdram_cs_n_o(), .sdram_ras_n_o(),
+        .sdram_cas_n_o(), .sdram_we_n_o(), .sdram_ba_o(), .sdram_addr_o(),
+        .sdram_dqm_o(), .sdram_dq_i(16'd0), .sdram_dq_o(), .sdram_dq_oe_o(),
+        .sdram_init_done_o(),
+        .adc_pd_o(), .adc_smp_o(), .adc_ch_o(), .adc_dac_o(), .adc_cmp_i(1'b0),
+        .i2c_scl_oe_o(), .i2c_sda_oe_o(), .i2c_scl_i(1'b1), .i2c_sda_i(1'b1),
+        .pwr_sleep_o(), .sw_rst_req_o(), .clk_en_o(),
+        .pwr_sw_o(), .pwr_iso_o(), .pwr_ret_o(), .pwr_ack_i(4'hF),
+        .flash_sck_o(), .flash_mosi_o(), .flash_cs_n_o(), .flash_miso_i(1'b1),
+        .gpio_i({6'd0, SW}), .gpio_o(), .gpio_oe_o(), .gpio_pu_o(), .gpio_pd_o()
     );
 
     // heartbeat (~0.75 Hz toggle) proves clock and configuration

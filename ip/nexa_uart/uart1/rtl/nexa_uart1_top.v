@@ -9,7 +9,7 @@
 //                (ip/nexa_uart/core): it only fixes the parameters of this port and
 //                hides the pins this port does not use. No extra logic.
 //  Clock/Reset : clk / rst_n (async assert, active-low)
-//  Version     : 1.0
+//  Version     : 1.1
 //  Notes       : APB slot 6 (0x4000_6000). Register map: see nexa_apb_uart.v.
 //                Reset baud is computed from CLK_HZ / BAUD at elaboration:
 //                  total = round(CLK_HZ / BAUD) = 16*DIV + FRAC
@@ -43,7 +43,11 @@ module nexa_uart1_top #(
     output wire         rts_n_o,         // active low
 
     // interrupt -> PLIC
-    output wire         irq_o
+    output wire         irq_o,
+
+    // DMA request hooks (level), leave open until a DMA uses them
+    output wire         dma_rx_req_o,
+    output wire         dma_tx_req_o
 );
 
     localparam [31:0] TOTAL  = (CLK_HZ + BAUD / 2) / BAUD;      // = 16*DIV + FRAC
@@ -67,7 +71,8 @@ module nexa_uart1_top #(
         .prdata(prdata), .pready(pready), .pslverr(pslverr),
         .rxd_i(rxd_i), .txd_o(txd_o),
         .cts_n_i(cts_n_i), .rts_n_o(rts_n_o),
-        .irq_o(irq_o)
+        .irq_o(irq_o),
+        .dma_rx_req_o(dma_rx_req_o), .dma_tx_req_o(dma_tx_req_o)
     );
 
 endmodule

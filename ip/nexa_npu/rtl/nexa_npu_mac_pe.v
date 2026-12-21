@@ -100,7 +100,7 @@ module nexa_npu_mac_pe #(
     //--------------------------------------------------------------------------
     // S2: accumulator
     //--------------------------------------------------------------------------
-    wire signed [ACC_W-1:0] prod_ext = prod_q;   // sign extension
+    wire signed [ACC_W-1:0] prod_ext = {{(ACC_W-PROD_W){prod_q[PROD_W-1]}}, prod_q}; // explicit sign extension
 
     always @(posedge clk or negedge rst_n) begin
         if (!rst_n) done_o <= 1'b0;

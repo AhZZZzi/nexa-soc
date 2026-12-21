@@ -21,8 +21,8 @@
 /* ---- UART helpers -------------------------------------------------------- */
 static void uart_putc(char c)
 {
-    while (UART_STATUS & UART_TX_FULL) { }
-    UART_TXDATA = (uint32_t)c;
+    while (UART_ST & UART_ST_TX_FULL) { }
+    UART_TXDATA = (uint32_t)(uint8_t)c;
 }
 
 static void uart_puts(const char *s)
@@ -32,7 +32,7 @@ static void uart_puts(const char *s)
 
 static uint8_t uart_getc(void)
 {
-    while (!(UART_STATUS & UART_RX_VALID)) { }
+    while (UART_ST & UART_ST_RX_EMPTY) { }
     return (uint8_t)UART_RXDATA;
 }
 
@@ -46,10 +46,75 @@ static uint32_t uart_get_word(void)             /* little-endian */
     return w;
 }
 
+/* ---- Flash helpers & loader ---------------------------------------------- */
+static void flash_push(uint32_t v)
+{
+    while (FLASH_STATUS & FLASH_ST_TX_F) { }
+    FLASH_CMD_DATA = v;
+}
+
+static uint32_t flash_get_word(void)             /* little-endian from active CS0 stream */
+{
+    uint32_t w = 0;
+    uint32_t i;
+
+    flash_push(FLASH_CMD_RD | 3u);
+    for (i = 0; i < 4u; i++) {
+        uint32_t b;
+        do {
+            b = FLASH_CMD_DATA;
+        } while (b & (1u << 31));
+        w |= (b & 0xFFu) << (8u * i);
+    }
+    return w;
+}
+
+static void flash_release(void)
+{
+    FLASH_CTRL = FLASH_CTRL_EN | FLASH_CTRL_CS_REL;
+    while (!(FLASH_STATUS & FLASH_ST_TX_DONE)) { }
+}
+
 /* ---- Loaders: return 0 on success ---------------------------------------- */
 static int load_from_flash(void)
 {
-    return -1;      /* TODO: implement when the Flash control block is done */
+    uint32_t magic, len, sum = 0, i;
+    volatile uint32_t *dst = (volatile uint32_t *)APP_BASE;
+
+    FLASH_CTRL = FLASH_CTRL_EN | FLASH_CTRL_FLUSH_TX | FLASH_CTRL_FLUSH_RX;
+    while (!(FLASH_STATUS & FLASH_ST_TX_E) || !(FLASH_STATUS & FLASH_ST_RX_E)) { }
+
+    /* Sequential SPI NOR Read from 0x000000 on CS0 */
+    flash_push(FLASH_CMD_START | 0x03u);
+    flash_push(0x00u);
+    flash_push(0x00u);
+    flash_push(0x00u);
+
+    magic = flash_get_word();
+    if (magic != BOOT_MAGIC) {
+        flash_release();
+        return -1;
+    }
+
+    len = flash_get_word();
+    if (len == 0 || (len & 3u) != 0 || len > APP_MAX_BYTES) {
+        flash_release();
+        return -2;
+    }
+
+    for (i = 0; i < len; i += 4u) {
+        uint32_t w = flash_get_word();
+        *dst++ = w;
+        sum   += w;
+    }
+
+    if (sum != flash_get_word()) {
+        flash_release();
+        return -3;
+    }
+
+    flash_release();
+    return 0;
 }
 
 static int load_from_uart(void)
@@ -85,6 +150,8 @@ int main(void)
 {
     uint32_t mode = SYS_BOOT_MODE & 0x3u;
     int rc;
+
+    UART_CTRL(UART0_BASE) = UART_CTRL_TX_EN | UART_CTRL_RX_EN;
 
     if (mode == MODE_FLASH) {
         rc = load_from_flash();

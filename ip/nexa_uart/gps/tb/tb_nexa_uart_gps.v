@@ -47,6 +47,7 @@ module tb_nexa_uart_gps;
     //--------------------------------------------------------------------------
     reg  rxd1 = 1'b1;
     wire txd0, txd1, irq0, irq1;
+    wire dma_rx0, dma_tx0, dma_rx1, dma_tx1;
 
     nexa_uart_gps_top dut_def (
         .clk(clk), .rst_n(rst_n),
@@ -54,7 +55,7 @@ module tb_nexa_uart_gps;
         .pwdata(pwdata), .pstrb(4'hF),
         .prdata(prdata0), .pready(pready0), .pslverr(pslverr0),
         .rxd_i(1'b1), .txd_o(txd0),
-        .irq_o(irq0)
+        .irq_o(irq0), .dma_rx_req_o(dma_rx0), .dma_tx_req_o(dma_tx0)
     );
 
     nexa_uart_gps_top #(.CLK_HZ(CLK_S), .BAUD(BAUD_S)) dut (
@@ -63,7 +64,7 @@ module tb_nexa_uart_gps;
         .pwdata(pwdata), .pstrb(4'hF),
         .prdata(prdata1), .pready(pready1), .pslverr(pslverr1),
         .rxd_i(rxd1), .txd_o(txd1),
-        .irq_o(irq1)
+        .irq_o(irq1), .dma_rx_req_o(dma_rx1), .dma_tx_req_o(dma_tx1)
     );
 
     //--------------------------------------------------------------------------
@@ -72,7 +73,8 @@ module tb_nexa_uart_gps;
     localparam [11:0] R_DATA = 12'h000, R_STATUS = 12'h004, R_CTRL = 12'h008,
                       R_FRAME = 12'h00C, R_BAUD  = 12'h010, R_IEN  = 12'h014,
                       R_ISTAT = 12'h018, R_FCTL  = 12'h020, R_FLVL = 12'h024,
-                      R_CMD   = 12'h028, R_TMO   = 12'h02C, R_CAP  = 12'h030;
+                      R_CMD   = 12'h028, R_TMO   = 12'h02C, R_CAP  = 12'h030,
+                      R_VER   = 12'h034;
     localparam [31:0] C_TX = 32'h01, C_RX = 32'h02, C_CTS = 32'h08, C_RTS = 32'h10;
 
     integer    err_cnt = 0, chk_cnt = 0, i, k;
@@ -220,6 +222,7 @@ module tb_nexa_uart_gps;
         rdchk("def BAUD 651+1/16",   R_BAUD, 32'h0001_028B);
         rdchk("def CAP fifo32 noflow", R_CAP, 32'h5541_0502);
         chk("def txd idle", txd0, 1'b1);
+        rdchk("def VERSION 1.1",     R_VER, 32'h0101_0000);
         tgt = 1;
         rdchk("scaled BAUD",         R_BAUD, ((BITCLK / 16) | ((BITCLK % 16) << 16)));
 

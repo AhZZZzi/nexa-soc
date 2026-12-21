@@ -9,13 +9,16 @@
 //                parity / framing / break flags.
 //  Clock/Reset : clk / rst_n (async assert, active-low). Single clock domain;
 //                RXD is synchronised inside (nexa_cdc_sync).
-//  Version     : 1.0
+//  Version     : 1.1
 //  Parameters  : SYNC_STAGES  synchroniser depth (>= 2)
 //                MAJORITY     1 = each bit is the majority of 3 samples around
 //                             its centre (noise filter), 0 = single sample
 //  Notes       : - Reset state of the synchroniser is the IDLE line level: the
 //                  inverted pin is synchronised, so its reset value 0 means
 //                  "line high". There is no false start bit after reset.
+//                - The frame format (data bits, parity) is captured at the start
+//                  bit: changing the configuration during a frame does not
+//                  corrupt it (same as the transmitter).
 //                - Start bit is validated at its centre; a shorter glitch is
 //                  ignored.
 //                - After a framing error (or a break) the receiver waits for
@@ -104,10 +107,14 @@ module nexa_uart_rx #(
     reg       valid_q;
     reg       need_idle_q;               // wait for line high after an error
 
+    // frame format, captured at the start bit (like the transmitter)
+    reg [1:0] db_q;
+    reg       par_en_q, par_odd_q, par_stick_q;
+
     wire idle      = (state_q == S_IDLE);
     wire start_det = idle & en_i & ~need_idle_q & ~rxd;
 
-    wire [2:0] last_idx = {1'b0, data_bits_i} + 3'd4;
+    wire [2:0] last_idx = {1'b1, db_q};                  // 4 + db = 4..7
     wire       last_bit = (bcnt_q == last_idx);
 
     // decision points
@@ -120,8 +127,8 @@ module nexa_uart_rx #(
     wire [2:0] bcnt_inc = bcnt_q + 3'd1;
 
     // expected parity bit (same rule as the transmitter)
-    wire       par_calc = par_acc_q ^ par_odd_i;
-    wire       par_exp  = par_stick_i ? par_odd_i : par_calc;
+    wire       par_calc = par_acc_q ^ par_odd_q;
+    wire       par_exp  = par_stick_q ? par_odd_q : par_calc;
     wire       par_bad  = (samp != par_exp);
 
     // stop bit result
@@ -141,6 +148,10 @@ module nexa_uart_rx #(
             brk_q       <= 1'b0;
             valid_q     <= 1'b0;
             need_idle_q <= 1'b0;
+            db_q        <= 2'd3;
+            par_en_q    <= 1'b0;
+            par_odd_q   <= 1'b0;
+            par_stick_q <= 1'b0;
         end else begin
             valid_q <= 1'b0;
 
@@ -156,6 +167,10 @@ module nexa_uart_rx #(
                 par_acc_q <= 1'b0;
                 zero_q    <= 1'b1;
                 pe_q      <= 1'b0;
+                db_q        <= data_bits_i;
+                par_en_q    <= par_en_i;
+                par_odd_q   <= par_odd_i;
+                par_stick_q <= par_stick_i;
             end else begin
                 if (tick16_i && !idle) cnt_q <= cnt_inc;
 
@@ -178,7 +193,7 @@ module nexa_uart_rx #(
                             par_acc_q      <= par_acc_q ^ samp;
                             if (samp) zero_q <= 1'b0;
                             if (last_bit) begin
-                                if (par_en_i) state_q <= S_PAR;
+                                if (par_en_q) state_q <= S_PAR;
                                 else          state_q <= S_STOP;
                             end else begin
                                 bcnt_q <= bcnt_inc;

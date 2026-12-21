@@ -20,3 +20,8 @@ scripts/lint.sh nexa_uart_gps_top ip/nexa_uart/gps/nexa_uart_gps.f
 Testbench `tb/tb_nexa_uart_gps.v`: reset values; NMEA sentence with no configuration; end of sentence by RX timeout; TX off at reset; FIFO-32 overrun.
 It runs at a scaled clock so the simulation is short; the register reset values
 at the real 100 MHz are checked on a second instance.
+
+## v1.1
+Two new outputs, `dma_rx_req_o` and `dma_tx_req_o` (level requests, leave open if unused),
+and a read-only `VERSION` register at 0x34 (`0x0101_0000`). The receiver now captures the
+frame format at the start bit. Register map: `../docs/nexa_uart_regs.md`.
